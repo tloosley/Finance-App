@@ -1,0 +1,87 @@
+name: App
+
+on:
+  push:
+    branches: ['**']
+  schedule:
+    # 21:47 UTC on weekdays: after the US close (20:00 or 21:00 UTC) all year round.
+    - cron: '47 21 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  # Never interrupt a deploy; on other branches only the newest push matters.
+  cancel-in-progress: ${{ github.ref_name != github.event.repository.default_branch }}
+
+jobs:
+  prices:
+    name: Update prices
+    if: github.event_name != 'push' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - run: node scripts/fetch-prices.mjs
+      - name: Commit changed prices
+        run: |
+          git diff --quiet -- public/prices.json && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update prices' -- public/prices.json
+          git pull --rebase && git push
+
+  build:
+    name: Check and build
+    needs: prices
+    # Carry on when prices were skipped or failed: the last good ones still deploy.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The branch, not the triggering commit, so a price update made above is included.
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: Browser tests
+        if: github.event_name != 'schedule'
+        run: |
+          npx playwright install chromium
+          npm run e2e -- --trace off
+      - uses: actions/upload-pages-artifact@v4
+        if: github.ref_name == github.event.repository.default_branch
+        with: { path: dist }
+
+  sources:
+    name: Check price sources
+    if: github.event_name == 'push' && github.ref_name != github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: node scripts/fetch-prices.mjs --check
+
+  deploy:
+    name: Deploy to Pages
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.ref_name == github.event.repository.default_branch }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
