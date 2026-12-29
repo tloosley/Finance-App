@@ -56,8 +56,8 @@ export function ShareSheet({ onClose }: { onClose: () => void }) {
     c.fillStyle = v('--muted'); font(28);
     c.fillText('Today', x0, y0 + 42);
     c.textAlign = 'right'; c.fillText(String(shown.rows.at(-1)!.column.year), x1, y0 + 42); c.textAlign = 'left';
-    c.fillStyle = v('--ink'); font(32, 600); fit(c, `${scenarioNames(d)}${view === 'merged' ? ', if merged' : ''}`, 72, 940, W - 144);
-    c.fillStyle = v('--muted'); font(28); fit(c, `${d.settings.mode === 'live' ? 'Live' : 'Spreadsheet'} mode, ${date(today)}. ${DISCLAIMER}`, 72, 990, W - 144);
+    c.fillStyle = v('--ink'); font(32, 600); fit(c, `${scenarioNames(d)}${view === 'merged' ? ', if merged' : ''}`, 72, 926, W - 144);
+    c.fillStyle = v('--muted'); font(28); fit(c, `${d.settings.mode === 'live' ? 'Live' : 'Spreadsheet'} mode, ${date(today)}`, 72, 974, W - 144); fit(c, DISCLAIMER, 72, 1018, W - 144);
   }, [d, shown, year, amounts, view, today]);
 
   const send = () => ref.current?.toBlob(async (blob) => {

@@ -122,6 +122,15 @@ test('plans, purchases, snapshots and lump sums work', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('the table view switches between two stocks and merged', async ({ page }) => {
+  await startDemo(page);
+  await open(page, 'projections');
+  await page.getByRole('radio', { name: 'Table' }).check();
+  await expect(page.getByRole('columnheader', { name: 'TSLA price' })).toBeVisible();
+  await page.getByRole('radio', { name: 'If merged' }).check();
+  await expect(page.getByRole('columnheader', { name: 'Merged price' })).toBeVisible();
+});
+
 test('exports a CSV that matches the screen', async ({ page }) => {
   await startDemo(page);
   const value = (await page.getByTestId(projected).textContent())!;

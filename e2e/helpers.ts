@@ -33,3 +33,11 @@ export const SETUP = {
   monthsRemaining: 2,
   scenarios: [{ kind: 'fairValue', id: 'example', name: 'Example values', origin: 'imported', anchorYears: [2026, 2036, 2046], spacexBn: [3000, 6000, 12000], teslaBn: [2000, 4000, 8000] }],
 };
+
+/** Elements that stick out of the screen, ignoring content inside a scrolling region.
+ * Uses the device width: on a phone, window.innerWidth grows to fit content that is too wide. */
+export const sticksOut = (page: Page) => page.evaluate((screen) => [...document.querySelectorAll('main *, nav *')].filter((e) => {
+  const r = e.getBoundingClientRect();
+  if (!r.width || !r.height || (r.right <= screen + 1 && r.left >= -1)) return false;
+  return !e.closest('.sr-only') && !e.parentElement?.closest('[role=region]');
+}).map((e) => `${e.tagName} ${(e.textContent ?? '').slice(0, 40)}`), page.viewportSize()!.width);

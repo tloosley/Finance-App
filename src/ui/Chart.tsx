@@ -78,7 +78,7 @@ export function LineChart({ months, years, series, focus, onFocus, full, axis = 
   return (
     <figure className="m-0">
       {readout && series.length > 1 && (
-        <ul className="mb-2 grid gap-x-5 gap-y-1 sm:grid-cols-2">
+        <ul className="mb-2 grid grid-cols-1 gap-x-5 gap-y-1 sm:grid-cols-2">
           {series.map((s) => {
             const v = s.values[at];
             return (

@@ -33,7 +33,7 @@ export function Projections() {
 
   return (
     <Page title="Projections" action={<Button onClick={() => { download(`projection-${today}.csv`, projectionCsv(d, today, nominal), 'text/csv;charset=utf-8'); toast('CSV saved'); }}>Export CSV</Button>}>
-      <div className="grid gap-3 px-4 sm:grid-cols-2 sm:px-0">
+      <div className="grid grid-cols-1 gap-3 px-4 sm:grid-cols-2 sm:px-0">
         <ViewSwitch />
         <Segmented label="Layout" value={layout} onChange={setLayout} options={[{ value: 'cards', label: 'Years' }, { value: 'table', label: 'Table' }]} />
       </div>
@@ -71,7 +71,7 @@ function YearCard({ row, first, merged, open }: { row: Row; first: Row; merged: 
           <span className="text-right text-sm text-muted">{year ? m.gain(gain) : ''}</span>
           <Icon name="chevron" size={20} className="chevron text-muted" />
         </summary>
-        <div className="grid gap-4 px-4 pb-4">
+        <div className="grid grid-cols-1 gap-4 px-4 pb-4">
           {merged && row.merged.active ? (
             <div>
               <h2 className="font-semibold">Merged company</h2>

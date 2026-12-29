@@ -61,7 +61,7 @@ export function Holdings() {
     <Page title="Holdings" back={BACK}>
       {(['TSLA', 'SPCX'] as const).map((stock) => (
         <Panel key={stock} title={stock}>
-          <div className="grid gap-4">
+          <div className="grid grid-cols-1 gap-4">
             {ACCOUNTS.map((a) => {
               const logged = sharesIn(d, stock, a.value) - d.holdings[stock][a.value];
               return <NumberField key={a.value} label={a.label} suffix="shares" masked={m.hidden} min={logged} value={sharesIn(d, stock, a.value)} onChange={(n) => set(stock, a.value, n)} hint={logged > 0 ? `Includes ${m.qty(number(logged))} from logged purchases` : undefined} />;
@@ -84,9 +84,9 @@ export function Contributions() {
   const [adding, setAdding] = useState(false);
   return (
     <Page title="Contributions" back={BACK}>
-      <Panel><div className="grid gap-4"><MoneyControls /></div></Panel>
+      <Panel><div className="grid grid-cols-1 gap-4"><MoneyControls /></div></Panel>
       <Panel title="Changes over time">
-        <div className="grid gap-5">
+        <div className="grid grid-cols-1 gap-5">
           <SliderField label="Yearly increase" suffix="%" scale={100} digits={2} min={-0.5} max={1} sliderMin={0} sliderMax={0.15} step={0.005} value={p.annualIncrease} onChange={(annualIncrease) => setPlan({ annualIncrease }, 'Yearly increase', 'inc')} />
           <p className="-mt-3 text-sm text-muted">Applied each January after {nominal.rows[1]!.column.year}.</p>
           <Toggle label="Pause contributions" on={p.pause !== null} onChange={(on) => setPlan({ pause: on ? { from: next, to: next } : null }, 'Pause')} />
@@ -130,7 +130,7 @@ function LumpSheet({ first, onClose }: { first: string; onClose: () => void }) {
   const [amountGbp, setAmount] = useState(1000);
   return (
     <Sheet title="Add lump sum" onClose={onClose}>
-      <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (!valid(when)) return; setPlan({ lumpSums: [...getState().data.plan.lumpSums, { month: when, amountGbp }].sort((a, b) => a.month.localeCompare(b.month)) }, 'Add lump sum'); onClose(); toast('Lump sum added', true); }}>
+      <form className="grid grid-cols-1 gap-4" onSubmit={(e) => { e.preventDefault(); if (!valid(when)) return; setPlan({ lumpSums: [...getState().data.plan.lumpSums, { month: when, amountGbp }].sort((a, b) => a.month.localeCompare(b.month)) }, 'Add lump sum'); onClose(); toast('Lump sum added', true); }}>
         <NumberField label="Amount" prefix="£" max={1e8} value={amountGbp} onChange={setAmount} />
         <TextField type="month" label="Month" value={when} onChange={setWhen} />
         <Button kind="main" type="submit" disabled={!valid(when)}>Add lump sum</Button>
@@ -185,7 +185,7 @@ export function MergerTerms() {
   return (
     <Page title="Merger terms and company shares" back={BACK}>
       <Panel title="Merger">
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <Segmented label="Deal terms" value={d.plan.terms} onChange={(terms) => setPlan({ terms }, 'Merger terms')} options={[{ value: 'market', label: 'Market ratio' }, { value: 'fixed', label: 'Set deal' }, { value: 'custom', label: 'Custom' }]} />
           <p className="text-sm text-muted">In use: {termsName(d)}.</p>
           <TextField label="Name of the set deal" value={d.merger.fixedName} onChange={(fixedName) => fixedName.trim() && update((x) => ({ ...x, merger: { ...x.merger, fixedName } }), 'Deal name', 'mn')} />
@@ -195,7 +195,7 @@ export function MergerTerms() {
         </div>
       </Panel>
       <Panel title="Company shares, fully diluted">
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <NumberField label="SpaceX" suffix="bn" min={1e-6} max={1e4} value={c.spacexSharesBn} onChange={(spacexSharesBn) => setC({ spacexSharesBn }, 'cs')} />
           <NumberField label="Tesla" suffix="bn" min={1e-6} max={1e4} value={c.teslaSharesBn} onChange={(teslaSharesBn) => setC({ teslaSharesBn }, 'ct')} />
           <NumberField label="Tesla shares per CEO-award tranche" suffix="bn" max={100} digits={9} value={c.sharesPerTrancheBn} onChange={(sharesPerTrancheBn) => setC({ sharesPerTrancheBn }, 'cr')} />
@@ -251,7 +251,7 @@ export function Settings() {
   return (
     <Page title="Settings" back={BACK}>
       <Panel title="Dates">
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <Segmented label="Mode" value={s.mode} onChange={(mode) => setSettings({ mode }, 'Mode')} options={[{ value: 'live', label: 'Live' }, { value: 'spreadsheet', label: 'Spreadsheet' }]} />
           <Note>{s.mode === 'live' ? 'Works from today’s date. Years, monthly payments and scenario dates move on by themselves.' : 'Follows the original workbook exactly, as if it were still late 2026. It does not move with the date.'}</Note>
           {s.mode === 'spreadsheet' && <NumberField label="Months of contributions left in 2026" whole max={12} value={s.monthsRemaining} onChange={(monthsRemaining) => setSettings({ monthsRemaining }, 'Months left', 'mr')} hint="2 in the workbook" />}
@@ -303,7 +303,7 @@ export function Backup() {
       {erasing && (
         <Sheet title="Reset everything?" onClose={() => setErasing(false)}>
           <p className="mb-5">You can undo this until you close the app. After that, only a backup can bring it back.</p>
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <Button kind="danger" onClick={() => { update((x) => ({ ...demoData(), settings: { ...demoData().settings, theme: x.settings.theme }, prices: x.prices, ready: true }), 'Reset everything'); flush(); setErasing(false); toast('Reset to the demo', true); }}>Reset everything</Button>
             <Button onClick={() => setErasing(false)}>Keep my data</Button>
           </div>

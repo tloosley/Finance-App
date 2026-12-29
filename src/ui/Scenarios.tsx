@@ -57,7 +57,7 @@ function NewScenario({ onClose }: { onClose: () => void }) {
   };
   return (
     <Sheet title="New scenario" onClose={onClose}>
-      <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (name.trim()) make(); }}>
+      <form className="grid grid-cols-1 gap-4" onSubmit={(e) => { e.preventDefault(); if (name.trim()) make(); }}>
         <TextField label="Name" value={name} onChange={setName} />
         <Segmented label="Type" value={kind} onChange={setKind} options={[{ value: 'growth', label: 'Steady growth' }, { value: 'fairValue', label: 'Company value' }, { value: 'drivers', label: 'Full drivers' }]} />
         <Note>{kind === 'growth' ? 'One annual growth rate for each stock, from today’s price.' : kind === 'fairValue' ? 'What you think each whole company is worth at three dates.' : 'Revenue, margin, share count and P/E at four dates. Starts as a copy of Claude: Base.'}</Note>
@@ -100,7 +100,7 @@ const replace = (list: number[], i: number, v: number) => list.map((x, j) => (j 
 function Growth({ s, edit }: { s: GrowthScenario; edit: Edit }) {
   return (
     <Panel title="Growth from today's price">
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <NumberField label="TSLA, per year" suffix="%" scale={100} digits={3} min={-0.95} max={10} value={s.tslaGrowth} onChange={(tslaGrowth) => edit({ ...s, tslaGrowth }, 't')} />
         <NumberField label="SPCX, per year" suffix="%" scale={100} digits={3} min={-0.95} max={10} value={s.spcxGrowth} onChange={(spcxGrowth) => edit({ ...s, spcxGrowth }, 's')} />
         <Note>Company share counts stay at today's level.</Note>
@@ -122,7 +122,7 @@ function FairValue({ s, edit }: { s: FairValueScenario; edit: Edit }) {
         const shares = currentSharesBn(stock, d.company);
         return (
           <Panel key={key} title={key === 'teslaBn' ? 'Tesla, whole company' : 'SpaceX, whole company'}>
-            <div className="grid gap-4">
+            <div className="grid grid-cols-1 gap-4">
               {s.anchorYears.map((y, i) => (
                 <div key={i}>
                   {locked ? <Detail label={`End of ${y}`}>{s[key][i]! < 0 ? '−' : ''}${number(Math.abs(s[key][i]!))}bn</Detail> : (
@@ -184,7 +184,7 @@ function Drivers({ s, edit }: { s: DriverScenario; edit: Edit }) {
         <div className="px-4 sm:px-0"><Note kind="warn">Award tranches do not match the market cap {clash.map((c) => `in ${c.year} (you have ${number(c.tranches)}, the market cap implies ${c.impliedTranches})`).join(', ')}.</Note></div>
       )}
       <Panel title={`Tesla at the end of ${year}`}>
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <NumberField label="Forward revenue" prefix="$" suffix="bn" min={small} max={1e6} value={s.tesla.revenueBn[i]!} onChange={(v) => T('revenueBn', v)} hint={note('tesla.revenueBn')} />
           <NumberField label="Net margin" suffix="%" scale={100} min={small} max={1} digits={4} value={s.tesla.netMargin[i]!} onChange={(v) => T('netMargin', v)} hint={note('tesla.netMargin')} />
           <NumberField label="Forward P/E" suffix="x" min={small} max={10_000} value={s.tesla.forwardPE[i]!} onChange={(v) => T('forwardPE', v)} hint={note('tesla.forwardPE')} />
@@ -193,7 +193,7 @@ function Drivers({ s, edit }: { s: DriverScenario; edit: Edit }) {
         </div>
       </Panel>
       <Panel title={`SpaceX at the end of ${year}`}>
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <NumberField label="Forward revenue" prefix="$" suffix="bn" min={small} max={1e6} value={s.spacex.revenueBn[i]!} onChange={(v) => S('revenueBn', v)} hint={note('spacex.revenueBn')} />
           <NumberField label="Net margin" suffix="%" scale={100} min={small} max={1} digits={4} value={s.spacex.netMargin[i]!} onChange={(v) => S('netMargin', v)} hint={note('spacex.netMargin')} />
           <NumberField label="Forward P/E" suffix="x" min={small} max={10_000} value={s.spacex.forwardPE[i]!} onChange={(v) => S('forwardPE', v)} hint={note('spacex.forwardPE')} />
@@ -201,7 +201,7 @@ function Drivers({ s, edit }: { s: DriverScenario; edit: Edit }) {
         </div>
       </Panel>
       <Panel title="All years">
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <NumberField label="Tesla dilution, per year" suffix="%" scale={100} digits={4} min={-0.5} max={1} value={s.tesla.dilution} onChange={(dilution) => edit({ ...s, tesla: { ...s.tesla, dilution } }, 'td')} hint={note('tesla.dilution')} />
           <NumberField label={`SpaceX dilution, first ${number(s.earlyDilutionYears)} years`} suffix="%" scale={100} digits={4} min={-0.5} max={1} value={s.spacex.dilutionEarly} onChange={(dilutionEarly) => edit({ ...s, spacex: { ...s.spacex, dilutionEarly } }, 'd1')} hint={note('spacex.dilutionEarly')} />
           <NumberField label="SpaceX dilution after that" suffix="%" scale={100} digits={4} min={-0.5} max={1} value={s.spacex.dilutionLate} onChange={(dilutionLate) => edit({ ...s, spacex: { ...s.spacex, dilutionLate } }, 'd2')} />

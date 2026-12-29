@@ -85,7 +85,7 @@ function Manual() {
   return (
     <>
       <h1 className="mb-6 text-3xl font-bold tracking-tight">Enter your holdings</h1>
-      <div className="grid gap-5">
+      <div className="grid grid-cols-1 gap-5">
         <NumberField label="TSLA shares you own" value={tsla} onChange={setTsla} />
         <NumberField label="SPCX shares you own" value={spcx} onChange={setSpcx} />
         <NumberField label="Amount you invest each month" prefix="£" max={1e6} value={monthlyGbp} onChange={setMonthly} />

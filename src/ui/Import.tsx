@@ -14,7 +14,7 @@ export function ImportBox({ onDone }: { onDone?: () => void }) {
   if (result?.ok) {
     const { next, changes, kind } = result;
     return (
-      <div className="grid gap-4">
+      <div className="grid grid-cols-1 gap-4">
         <h2 className="text-lg font-semibold">{changes.length ? 'What will change' : 'Nothing will change'}</h2>
         {changes.length === 0 && <p>This {kind} matches what you already have.</p>}
         <dl className="divide-y divide-line">
@@ -38,7 +38,7 @@ export function ImportBox({ onDone }: { onDone?: () => void }) {
     );
   }
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <input ref={file} type="file" accept=".json,application/json,text/plain" className="sr-only" aria-label="Setup or backup file" tabIndex={-1}
         onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) check(f.size > 5_000_000 ? '' : await f.text()); }} />
       <Button kind="main" onClick={() => file.current?.click()}>Choose file</Button>

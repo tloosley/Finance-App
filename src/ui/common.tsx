@@ -65,7 +65,7 @@ export function ScenarioPickers() {
   const d = useData();
   const options = scenarioOptions(d);
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <SelectField label="TSLA scenario" value={d.plan.scenarioTSLA} options={options} onChange={(scenarioTSLA) => setPlan({ scenarioTSLA }, 'TSLA scenario')} />
       <SelectField label="SPCX scenario" value={d.plan.scenarioSPCX} options={options} onChange={(scenarioSPCX) => setPlan({ scenarioSPCX }, 'SPCX scenario')} />
     </div>
@@ -109,7 +109,7 @@ export const Page = ({ title, back, children, action }: { title: string; back?: 
         {action}
       </div>
     </header>
-    <div className="grid gap-4">{children}</div>
+    <div className="grid grid-cols-1 gap-4">{children}</div>
   </>
 );
 

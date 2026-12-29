@@ -63,7 +63,7 @@ export function Compare() {
   return (
     <Page title="Compare">
       <Panel>
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <Segmented label="What to compare" value={views} onChange={changeViews} options={[{ value: 'separate', label: 'Two stocks' }, { value: 'merged', label: 'If merged' }, { value: 'both', label: 'Both' }]} />
           <fieldset>
             <legend className="mb-2 text-sm font-medium">Scenarios, used for both stocks (up to {limit})</legend>
@@ -173,7 +173,7 @@ export function Plans() {
       <Basis scenarios="Each plan's own scenarios" view="separate" />
       {naming !== null && (
         <Sheet title="Save plan" onClose={() => setNaming(null)}>
-          <form onSubmit={(e) => { e.preventDefault(); save(); }} className="grid gap-4">
+          <form onSubmit={(e) => { e.preventDefault(); save(); }} className="grid grid-cols-1 gap-4">
             <TextField label="Name" value={naming} onChange={setNaming} />
             <Button kind="main" type="submit" disabled={!naming.trim()}>Save plan</Button>
           </form>

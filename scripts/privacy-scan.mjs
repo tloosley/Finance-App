@@ -43,7 +43,9 @@ for (const f of files) {
   else if (isText(f) && !isLock(f) && existsSync(join(root, f))) scan(f, readFileSync(join(root, f), 'utf8'), [...all, ...personal]);
 }
 
-const log = git('log', '-p', '--all', '--no-color', '--', '.', ':(exclude)package-lock.json');
+const log = git('log', '-p', '--all', '--no-color', '--', '.', ':(exclude)package-lock.json')
+  // Drop git's own line positions ("@@ -12,7 +12,7 @@"), which are not file content. The rest of the line is still scanned.
+  .replace(/^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/gm, '@@');
 scan('git history', log, [...all, ...personal]);
 for (const f of git('log', '--all', '--name-only', '--format=').split('\n')) {
   if (/\.xlsx?$/i.test(f) || f.startsWith('private/') || /my-setup.*\.json$/.test(f)) hits.push(`git history: ${f}  [private file]`);

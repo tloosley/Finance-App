@@ -36,7 +36,7 @@ export function Home() {
 
   const paidShare = value > 0 ? Math.min(1, row.paidInGbp / value) : 1;
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <h1 tabIndex={-1} className="sr-only">Home</h1>
       <Panel className="border-t-0 pt-2">
         <button type="button" onClick={() => setUsd(!usd)} className="flex min-h-11 items-baseline gap-2 text-left">
@@ -65,7 +65,7 @@ export function Home() {
       <Basis />
       <HorizonNote />
       <Panel>
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <ViewSwitch />
           <ScenarioPickers />
           <MoneyControls />

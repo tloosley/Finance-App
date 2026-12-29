@@ -29,7 +29,7 @@ export function Goal() {
   return (
     <Page title="Goal finder" back={BACK}>
       <Panel>
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <NumberField label="Target value" prefix="£" value={target} min={1} max={1e10} onChange={setTarget} hint={d.settings.inflation.on ? "In today's money" : undefined} />
           <YearSelect label="Reach it by" />
           <ViewSwitch />
@@ -67,7 +67,7 @@ export function BlendPage() {
     <Page title="Probability blend" back={BACK}>
       <Panel>
         <p className="mb-3">Give each scenario your own chance of happening. Each one is used for both stocks.</p>
-        <div className="grid gap-3">
+        <div className="grid grid-cols-1 gap-3">
           {usable.map((s) => (
             <div key={s.id} className="flex items-center justify-between gap-3">
               <span aria-hidden="true">{s.name}</span>
@@ -109,12 +109,12 @@ export function Sensitivity() {
   return (
     <Page title="What moves the result" back={BACK}>
       <Panel>
-        <div className="grid gap-4"><YearSelect /><ViewSwitch /></div>
+        <div className="grid grid-cols-1 gap-4"><YearSelect /><ViewSwitch /></div>
       </Panel>
       <Panel title={`Effect on ${m.full(base * f)}`}>
         <p className="mb-2 text-sm text-muted">One input changes at a time. Biggest effect first.</p>
         <p className="mb-4 flex gap-5 text-sm text-muted"><Key color="var(--s2)" text="Input lower" /><Key color="var(--s1)" text="Input higher" /></p>
-        <ol className="grid gap-4">
+        <ol className="grid grid-cols-1 gap-4">
           {bars.map((b) => (
             <li key={b.id}>
               <div className="flex justify-between gap-3"><span className="font-medium">{b.label}</span><span className="shrink-0 text-sm text-muted">{b.change}</span></div>
@@ -217,7 +217,7 @@ export function MergerExplorer() {
   return (
     <Page title="Merger explorer" back={BACK}>
       <Panel>
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <Segmented label="Deal terms" value={p.terms} onChange={(terms) => setPlan(terms === 'custom' && p.terms !== 'custom' ? { terms, customShare: Math.round(share * 100) / 100 } : { terms }, 'Merger terms')}
             options={[{ value: 'market', label: 'Market ratio' }, { value: 'fixed', label: 'Set deal' }, { value: 'custom', label: 'Custom' }]} />
           {p.terms === 'custom' ? (

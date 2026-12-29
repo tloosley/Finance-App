@@ -74,7 +74,7 @@ function PurchaseSheet({ start, onClose }: { start: Purchase | null; onClose: ()
   };
   return (
     <Sheet title={start ? 'Edit purchase' : 'Log purchase'} onClose={onClose}>
-      <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); if (ok) save(); }}>
+      <form className="grid grid-cols-1 gap-4" onSubmit={(e) => { e.preventDefault(); if (ok) save(); }}>
         <Segmented label="Stock" value={p.stock} onChange={(stock) => set({ stock, ...(start ? {} : { priceUsd: priceOf(d, stock) }) })} options={[{ value: 'TSLA', label: 'TSLA' }, { value: 'SPCX', label: 'SPCX' }]} />
         <TextField type="date" label="Date" max={today} value={p.date} onChange={(v) => set({ date: v })} hint={goodDate ? undefined : 'Choose today or an earlier date.'} />
         <NumberField label="Shares" value={p.shares} onChange={(shares) => set({ shares })} />
@@ -169,7 +169,7 @@ export function Tax() {
       <Panel>
         <Toggle label="Estimate capital gains tax" hint="On the Invest account only. An ISA is tax-free." on={t.on} onChange={(on) => set({ on }, 'on')} />
         {t.on && (
-          <div className="mt-3 grid gap-4">
+          <div className="mt-3 grid grid-cols-1 gap-4">
             <SliderField label="Contributions going to Invest" suffix="%" scale={100} digits={2} min={0} max={1} step={0.05} value={t.investShare} onChange={(investShare) => set({ investShare }, 'is')} ends={['All to ISA', 'All to Invest']} />
             <YearSelect label="Sell everything at the" />
           </div>
@@ -186,14 +186,14 @@ export function Tax() {
               <Detail label="Taxable after allowance">{m.full(e.taxableGbp)}</Detail>
               <Detail label="Whole portfolio after tax" strong>{m.full(rowForYear(nominal, year).totalGbp - e.taxGbp)}</Detail>
             </dl>
-            <div className="mt-3 grid gap-2">
+            <div className="mt-3 grid grid-cols-1 gap-2">
               {e.assumedShares > 1e-6 && <Note kind="warn">The real cost of {m.qty(number(e.assumedShares))} Invest shares is not logged, so today's value stands in for it. If they cost less, the tax is higher.</Note>}
               {!none && <Note kind="warn">Some shares have no account set and are left out. <a className="underline" href="#/more/holdings">Set accounts in Holdings.</a></Note>}
               <Note>A rough guide for the two-stock view, if everything were sold in one tax year. It ignores other gains, losses and selling in stages.</Note>
             </div>
           </Panel>
           <Panel title="Rates and allowance">
-            <div className="grid gap-4">
+            <div className="grid grid-cols-1 gap-4">
               <NumberField label="Tax-free allowance" prefix="£" value={t.allowanceGbp} onChange={(allowanceGbp) => set({ allowanceGbp }, 'al')} />
               <NumberField label="Basic rate" suffix="%" scale={100} digits={3} max={1} value={t.basicRate} onChange={(basicRate) => set({ basicRate }, 'br')} />
               <NumberField label="Higher rate" suffix="%" scale={100} digits={3} max={1} value={t.higherRate} onChange={(higherRate) => set({ higherRate }, 'hr')} />
