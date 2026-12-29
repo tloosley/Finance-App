@@ -81,7 +81,11 @@ def main() -> None:
         h = setup["holdings"][stock]
         # Any part of the total that has no account in the workbook stays unassigned.
         rest = other[cell].value - h["isa"] - h["invest"]
-        h["unassigned"] = rest if abs(rest) > 1e-6 else 0
+        # A rounding difference between the split and the total goes to the ISA, so the total stays exact.
+        if h["isa"] and abs(rest) < 1e-6:
+            h["isa"] = round(h["isa"] + rest, 10)
+        else:
+            h["unassigned"] = rest
 
     PRIVATE.mkdir(exist_ok=True)
     write = lambda name, data: (PRIVATE / name).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
