@@ -13,7 +13,8 @@ permissions:
 
 concurrency:
   group: app-${{ github.ref }}
-  cancel-in-progress: false
+  # Never interrupt a deploy; on other branches only the newest push matters.
+  cancel-in-progress: ${{ github.ref_name != github.event.repository.default_branch }}
 
 jobs:
   prices:
@@ -56,7 +57,7 @@ jobs:
       - name: Browser tests
         if: github.event_name != 'schedule'
         run: |
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
           npm run e2e -- --trace off
       - uses: actions/upload-pages-artifact@v4
         if: github.ref_name == github.event.repository.default_branch
