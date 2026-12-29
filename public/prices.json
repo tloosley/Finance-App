@@ -1,1 +1,17 @@
-{}
+{
+  "TSLA": {
+    "value": 385.6,
+    "date": "2026-12-29",
+    "source": "Yahoo Finance"
+  },
+  "SPCX": {
+    "value": 158.085,
+    "date": "2026-12-29",
+    "source": "Yahoo Finance"
+  },
+  "GBPUSD": {
+    "value": 1.2782,
+    "date": "2026-12-29",
+    "source": "Frankfurter (ECB)"
+  }
+}
