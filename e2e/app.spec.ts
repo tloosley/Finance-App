@@ -49,7 +49,7 @@ test('controls update the result, and undo puts it back', async ({ page }) => {
 test('dragging the chart changes the year, and so does the keyboard', async ({ page }) => {
   await startDemo(page);
   const year = page.getByRole('slider', { name: 'Year', exact: true });
-  await expect(year).toHaveValue('2036');
+  await expect(year).toHaveAttribute('aria-valuetext', /End of 2036/);
   await year.press('ArrowLeft');
   await expect(page.getByText('By the end of 2035')).toBeVisible();
   const chart = page.locator('figure svg.touch-pan-y');
@@ -58,7 +58,44 @@ test('dragging the chart changes the year, and so does the keyboard', async ({ p
   await page.mouse.down();
   await page.mouse.move(b.x + b.width * 0.35, b.y + 60, { steps: 6 });
   await page.mouse.up();
-  expect(Number(await year.inputValue())).toBeLessThan(2032);
+  const dragged = Number(/End of (\d+)/.exec((await year.getAttribute('aria-valuetext'))!)![1]);
+  expect(dragged).toBeLessThan(2032);
+});
+
+test('today can be chosen at the left of a chart, by tap or keyboard', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-29T12:00:00Z'));
+  await startDemo(page);
+  const year = page.getByRole('slider', { name: 'Year', exact: true });
+  const box = (await year.boundingBox())!;
+  await page.touchscreen.tap(box.x + 24, box.y + 24);
+  await expect(page.getByText('Today, 29 Dec 2026')).toBeVisible();
+  await expect(page.locator('figure').getByText('2026', { exact: true })).toBeVisible();
+  const now = (await page.getByRole('button', { name: /show \$/ }).textContent())!;
+  expect(now).toContain((await page.getByTestId(projected).textContent())!);
+  await year.press('ArrowRight');
+  await expect(page.getByText('By the end of 2027')).toBeVisible();
+  await year.press('ArrowRight');
+  await expect(page.getByText('By the end of 2028')).toBeVisible();
+  await year.press('Home');
+  await expect(page.getByText('Today, 29 Dec 2026')).toBeVisible();
+  await year.press('End');
+  await expect(page.getByText('By the end of 2038')).toBeVisible();
+
+  await open(page, 'compare');
+  const other = page.getByRole('slider', { name: 'Year', exact: true });
+  await other.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  const b = (await other.boundingBox())!;
+  await page.touchscreen.tap(b.x + 24, b.y + 24);
+  await expect(other).toHaveAttribute('aria-valuetext', /^Today/);
+
+  // In October, the 2026 year-end is on the chart as well, so today is labelled Now.
+  await page.clock.setFixedTime(new Date('2026-10-20T12:00:00Z'));
+  await page.reload();
+  await open(page, 'home');
+  await expect(page.locator('figure').getByText('Now', { exact: true })).toBeVisible();
+  await year.press('Home');
+  await year.press('ArrowRight');
+  await expect(page.getByText('By the end of 2026')).toBeVisible();
 });
 
 test('hiding balances covers amounts everywhere, and the share image has none', async ({ page }) => {

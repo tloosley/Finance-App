@@ -2,6 +2,7 @@ import { scaleLinear } from 'd3-scale';
 import { area, line } from 'd3-shape';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { short } from './format.ts';
+import { useToday } from './hooks.ts';
 import { cx, Icon } from './kit.tsx';
 
 export interface Series {
@@ -23,6 +24,11 @@ interface Props {
   series: Series[];
   focus: number;
   onFocus: (year: number) => void;
+  /** Whether the first point is chosen instead of `focus`. Kept inside the chart when left out. */
+  atStart?: boolean;
+  onStart?: (on: boolean) => void;
+  /** The date and name of the first point. Defaults to today. */
+  start?: { date: string; name: string };
   /** Full figures for the read-out. */
   full: (n: number) => string;
   /** Axis labels. */
@@ -38,7 +44,8 @@ interface Props {
 const PAD = { top: 18, right: 16, bottom: 4, left: 6 };
 
 /** Line chart with a slide-rule year scale. Drag either one; the rule is also a keyboard slider. */
-export function LineChart({ months, years, series, focus, onFocus, full, axis = short, hidden, summary, height = 220, max, extra, readout = true }: Props) {
+export function LineChart({ months, years, series, focus, onFocus, full, axis = short, hidden, summary, height = 220, max, extra, readout = true, atStart, onStart, start }: Props) {
+  const today = useToday();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(343);
   useEffect(() => {
@@ -54,22 +61,38 @@ export function LineChart({ months, years, series, focus, onFocus, full, axis = 
   const top = max ?? Math.max(1, ...series.flatMap((s) => [...s.values.map((v) => v ?? 0), ...(s.points ?? []).map((p) => p.value)]));
   const y = scaleLinear().domain([0, top]).range([height - PAD.bottom, PAD.top]);
   if (!max) y.nice(4);
-  const at = Math.max(1, years.indexOf(focus));
+  // Holds the year it was chosen from, so choosing another year anywhere on the page clears it.
+  const [startFrom, setStartFrom] = useState<number | null>(null);
+  const started = atStart ?? startFrom === focus;
+  const setStarted = onStart ?? ((on: boolean) => setStartFrom(on ? focus : null));
+  const startName = start?.name ?? 'Today';
+  const startYear = Number((start?.date ?? today).slice(0, 4));
+  // Early in a year, the first point and the first year-end share a number.
+  const startLabel = startYear === years[1] ? (start ? 'Start' : 'Now') : String(startYear);
+  const at = started ? 0 : Math.max(1, years.indexOf(focus));
   const fx = x(months[at] ?? 0);
   const shapes = (s: Series) => s.values.map((v, i) => ({ v, m: months[i]! })).filter((p): p is { v: number; m: number } => p.v !== null);
 
-  const pick = (clientX: number) => {
-    const rect = box.current!.getBoundingClientRect();
-    const m = x.invert(clientX - rect.left);
-    let best = 1;
-    for (let i = 2; i < months.length; i++) if (Math.abs(months[i]! - m) < Math.abs(months[best]! - m)) best = i;
-    const year = years[best];
-    if (year && year !== focus) onFocus(year);
+  const nearest = (m: number) => months.reduce((best, v, i) => (Math.abs(v - m) < Math.abs(months[best]! - m) ? i : best), 0);
+  const choose = (i: number) => {
+    if (i === at || i < 0 || i >= months.length) return;
+    const year = years[i];
+    if (year == null) return setStarted(true);
+    if (started) setStarted(false);
+    if (year !== focus) onFocus(year);
+  };
+  const pick = (clientX: number) => choose(nearest(x.invert(clientX - box.current!.getBoundingClientRect().left)));
+  const dragging = useRef(false);
+  const slide = (m: number) => {
+    const i = nearest(m);
+    // An arrow key moves less than a year, so step to the next point in that direction.
+    choose(i === at && !dragging.current ? at + Math.sign(m - months[at]!) : i);
   };
 
-  const first = years[1] ?? focus;
   const last = years.at(-1) ?? focus;
   const from = x(months[1] ?? 0);
+  const startX = x(months[0] ?? 0);
+  const pillX = Math.min(Math.max(fx, 27), width - 27);
   const to = x(months.at(-1) ?? 1);
   const gap = years.length > 2 ? (to - from) / (years.length - 2) : 40;
   const every = gap >= 38 ? 1 : gap >= 19 ? 2 : gap >= 11 ? 4 : 5;
@@ -77,6 +100,7 @@ export function LineChart({ months, years, series, focus, onFocus, full, axis = 
 
   return (
     <figure className="m-0">
+      {readout && series.length > 1 && <p className="mb-1 text-sm font-medium">{started ? startName : `End of ${focus}`}</p>}
       {readout && series.length > 1 && (
         <ul className="mb-2 grid grid-cols-1 gap-x-5 gap-y-1 sm:grid-cols-2">
           {series.map((s) => {
@@ -125,7 +149,7 @@ export function LineChart({ months, years, series, focus, onFocus, full, axis = 
               if (yr === null) return null;
               const px = x(months[i]!);
               const major = (yr - last) % every === 0;
-              const near = Math.abs(px - fx) < 34;
+              const near = Math.abs(px - pillX) < 42 || px - startX < 30;
               return (
                 <g key={yr}>
                   <line x1={px} x2={px} y1="0" y2={major ? 11 : 6} stroke="var(--control)" />
@@ -133,22 +157,25 @@ export function LineChart({ months, years, series, focus, onFocus, full, axis = 
                 </g>
               );
             })}
+            <line x1={startX} x2={startX} y1="0" y2="11" stroke="var(--control)" />
+            {fx - startX >= 48 && <text x={Math.max(startX, PAD.left) - 4} y="27" fontSize="12" fill="var(--muted)">{every > 1 && /^\d/.test(startLabel) ? `’${startLabel.slice(2)}` : startLabel}</text>}
             <path d={`M${fx} 1 l6 8 h-12 z`} fill="var(--accent)" />
-            <g transform={`translate(${Math.min(Math.max(fx, 27), width - 27)} 0)`}>
+            <g transform={`translate(${pillX} 0)`}>
               <rect x="-27" y="9" width="54" height="28" rx="6" fill="var(--accent)" />
-              <text y="28.5" textAnchor="middle" fontSize="15" fontWeight="650" fill="var(--on-accent)">{focus}</text>
+              <text y="28.5" textAnchor="middle" fontSize="15" fontWeight="650" fill="var(--on-accent)">{started ? startLabel : focus}</text>
             </g>
           </svg>
-          <input type="range" className="ruler" aria-label="Year" min={first} max={last} step={1} value={focus} onChange={(e) => onFocus(Number(e.target.value))}
-            aria-valuetext={`End of ${focus}: ${series.map((s) => { const v = s.values[at]; return `${s.name} ${v == null ? 'no value' : full(v)}`; }).join(', ')}`}
-            style={{ left: from - THUMB / 2, width: Math.max(THUMB, to - from + THUMB) }} />
+          <input type="range" className="ruler" aria-label="Year" min={months[0]} max={months.at(-1)} step="any" value={months[at]} onChange={(e) => slide(Number(e.target.value))}
+            onPointerDown={() => { dragging.current = true; }} onPointerCancel={() => { dragging.current = false; }} onPointerUp={(e) => { dragging.current = false; pick(e.clientX); }}
+            aria-valuetext={`${started ? startName : `End of ${focus}`}: ${series.map((s) => { const v = s.values[at]; return `${s.name} ${v == null ? 'no value' : full(v)}`; }).join(', ')}`}
+            style={{ left: startX - THUMB / 2, width: Math.max(THUMB, to - startX + THUMB) }} />
         </div>
       </div>
       {extra}
       <details className="group mt-1">
         <summary className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-accent">View as table <Icon name="chevron" size={18} className="chevron" /></summary>
         <DataTable head={['Year', ...series.filter((s) => s.values.some((v) => v !== null)).map((s) => s.name)]}
-          rows={years.map((yr, i) => [yr === null ? 'Today' : String(yr), ...series.filter((s) => s.values.some((v) => v !== null)).map((s) => (s.values[i] == null ? '–' : full(s.values[i]!)))])} caption={summary} />
+          rows={years.map((yr, i) => [yr === null ? startName : String(yr), ...series.filter((s) => s.values.some((v) => v !== null)).map((s) => (s.values[i] == null ? '–' : full(s.values[i]!)))])} caption={summary} />
       </details>
     </figure>
   );

@@ -127,7 +127,7 @@ export function Snapshots() {
         <>
           <Panel title="Actual against projected">
             {path.length > 1 && (
-              <LineChart months={path.map((p) => p.month)} years={years} focus={shownYear} onFocus={setFocusYear} full={m.full} hidden={m.hidden}
+              <LineChart months={path.map((p) => p.month)} years={years} focus={shownYear} onFocus={setFocusYear} start={{ date: base.date, name: date(base.date) }} full={m.full} hidden={m.hidden}
                 series={[
                   { id: 'p', name: `Projected on ${date(base.date)}`, color: 'var(--s0)', dash: '6 4', values: path.map((p) => p.value) },
                   { id: 'a', name: 'Actual', color: 'var(--s1)', values: path.map(() => null), points: list.map((s) => ({ month: offset(s.date), value: s.valueGbp })) },
