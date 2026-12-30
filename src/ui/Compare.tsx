@@ -181,11 +181,11 @@ export function Plans() {
               <p className="pl-9 text-sm text-muted">{m.full(p.plan.monthlyGbp)} a month, {percent(p.plan.splitSpacex, 0)} to SpaceX. {describe(p.plan)}.{p.plan.view === 'merged' ? ` Merged, using ${termsName(d, p.plan)}.` : ''}{activeExtras({ ...d, settings: { ...d.settings, inflation: { ...d.settings.inflation, on: false }, futureFx: { ...d.settings.futureFx, on: false } } }, today, p.plan).map((x) => ` With ${x}.`)}</p>
               <div className="flex flex-wrap gap-x-1 pl-7">
                 {p.id !== 'current' && <>
-                  <Button kind="quiet" className="px-2" onClick={() => { update((x) => ({ ...x, plan: structuredClone(p.plan) }), 'Use plan'); toast(`Now using ${p.name}`, true); }}>Use</Button>
-                  <Button kind="quiet" className="px-2" onClick={() => { update((x) => ({ ...x, savedPlans: x.savedPlans.map((s) => (s.id === p.id ? { ...s, plan: structuredClone(x.plan) } : s)) }), 'Update plan'); toast(`${p.name} now matches your current plan`, true); }}>Update</Button>
-                  <Button kind="quiet" className="px-2" onClick={() => { update((x) => ({ ...x, savedPlans: x.savedPlans.filter((s) => s.id !== p.id) }), 'Delete plan'); toast(`${p.name} deleted`, true); }}>Delete</Button>
+                  <Button kind="quiet" className="px-2!" onClick={() => { update((x) => ({ ...x, plan: structuredClone(p.plan) }), 'Use plan'); toast(`Now using ${p.name}`, true); }}>Use</Button>
+                  <Button kind="quiet" className="px-2!" onClick={() => { update((x) => ({ ...x, savedPlans: x.savedPlans.map((s) => (s.id === p.id ? { ...s, plan: structuredClone(x.plan) } : s)) }), 'Update plan'); toast(`${p.name} now matches your current plan`, true); }}>Update</Button>
+                  <Button kind="quiet" className="px-2!" onClick={() => { update((x) => ({ ...x, savedPlans: x.savedPlans.filter((s) => s.id !== p.id) }), 'Delete plan'); toast(`${p.name} deleted`, true); }}>Delete</Button>
                 </>}
-                <Button kind="quiet" className="px-2" disabled={full} aria-label={`Duplicate ${p.name}`} onClick={() => setNaming({ name: uniqueName(`${p.name.slice(0, 50)} copy`, list.map((x) => x.name)), plan: p.plan, after: p.id, copy: true })}>Duplicate</Button>
+                <Button kind="quiet" className="px-2!" disabled={full} aria-label={`Duplicate ${p.name}`} onClick={() => setNaming({ name: uniqueName(`${p.name.slice(0, 50)} copy`, list.map((x) => x.name)), plan: p.plan, after: p.id, copy: true })}>Duplicate</Button>
               </div>
             </li>
           ))}
