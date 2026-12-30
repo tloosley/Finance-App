@@ -96,6 +96,12 @@ describe('migration', () => {
     expect([heldShares(r.data, 'TSLA'), heldShares(r.data, 'SPCX')]).toEqual([12, 34]);
     expect(r.data.purchases).toEqual([]);
   });
+  it('loads data saved before red screen mode existed', () => {
+    const d = structuredClone(demoData()) as unknown as { settings: Record<string, unknown> };
+    delete d.settings.redScreen;
+    const r = loadData(d);
+    expect(r.ok && r.data.settings.redScreen).toBe(false);
+  });
   it('refuses newer or damaged data', () => {
     expect(loadData({ version: 99 }).ok).toBe(false);
     expect(loadData({ ...demoData(), holdings: null }).ok).toBe(false);

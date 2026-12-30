@@ -46,6 +46,7 @@ export function demoData(): AppData {
       horizon: 2038,
       focusYear: 2036,
       theme: 'system',
+      redScreen: false,
       hideBalances: false,
       futureFx: { on: false, rate: 1.3, byYear: 2030 },
       inflation: { on: false, rate: 0.025 },

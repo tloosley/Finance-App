@@ -2,7 +2,7 @@ import { scaleLinear } from 'd3-scale';
 import { area, line } from 'd3-shape';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { short } from './format.ts';
-import { useToday } from './hooks.ts';
+import { useData, useToday } from './hooks.ts';
 import { cx, Icon } from './kit.tsx';
 
 export interface Series {
@@ -11,6 +11,8 @@ export interface Series {
   color: string;
   values: (number | null)[];
   dash?: string;
+  /** Line thickness. */
+  weight?: number;
   fill?: boolean;
   /** Draw as separate points, for actual snapshots. */
   points?: { month: number; value: number }[];
@@ -41,11 +43,20 @@ interface Props {
   readout?: boolean;
 }
 
+/** Tells lines apart without colour, one pattern for each colour slot. */
+const PATTERNS = [undefined, '12 6', '1 6', '14 5 1 5', '5 6', '14 5 1 5 1 5'];
+export const pattern = (slot: number) => PATTERNS[slot];
+
+export const Swatch = ({ color, dash, weight = 3, wide }: { color: string; dash?: string; weight?: number; wide?: boolean }) => (
+  <svg width={wide ? 44 : 18} height="10" aria-hidden="true" className="shrink-0"><line x1={wide ? 3 : 0} x2={wide ? 41 : 18} y1="5" y2="5" stroke={color} strokeWidth={weight} strokeDasharray={dash} strokeLinecap={wide ? 'round' : undefined} /></svg>
+);
+
 const PAD = { top: 18, right: 16, bottom: 4, left: 6 };
 
 /** Line chart with a slide-rule year scale. Drag either one; the rule is also a keyboard slider. */
 export function LineChart({ months, years, series, focus, onFocus, full, axis = short, hidden, summary, height = 220, max, extra, readout = true, atStart, onStart, start }: Props) {
   const today = useToday();
+  const red = useData().settings.redScreen;
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(343);
   useEffect(() => {
@@ -110,9 +121,9 @@ export function LineChart({ months, years, series, focus, onFocus, full, axis = 
             return (
               <li key={s.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <span className="flex min-w-0 items-center gap-2">
-                  <svg width="18" height="10" aria-hidden="true" className="shrink-0">
-                    {s.points && s.values.every((q) => q === null) ? <circle cx="9" cy="5" r="4" fill={s.color} /> : <line x1="0" x2="18" y1="5" y2="5" stroke={s.color} strokeWidth="3" strokeDasharray={s.dash} />}
-                  </svg>
+                  {s.points && s.values.every((q) => q === null)
+                    ? <svg width="18" height="10" aria-hidden="true" className="shrink-0"><circle cx="9" cy="5" r="4" fill={s.color} /></svg>
+                    : <Swatch color={s.color} dash={s.dash} weight={Math.max(3, s.weight ?? 0)} wide={red} />}
                   <span className="truncate text-sm text-muted">{s.name}</span>
                 </span>
                 <span className="font-semibold">{v == null ? '–' : full(v)}</span>
@@ -149,7 +160,7 @@ export function LineChart({ months, years, series, focus, onFocus, full, axis = 
             return (
               <g key={s.id}>
                 {s.fill && <path d={area<{ v: number; m: number }>().x((p) => x(p.m)).y0(y(0)).y1((p) => y(p.v))(pts) ?? ''} fill={s.color} opacity="0.1" />}
-                <path d={line<{ v: number; m: number }>().x((p) => x(p.m)).y((p) => y(p.v))(pts) ?? ''} fill="none" stroke={s.color} strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" strokeDasharray={s.dash} />
+                <path d={line<{ v: number; m: number }>().x((p) => x(p.m)).y((p) => y(p.v))(pts) ?? ''} fill="none" stroke={s.color} strokeWidth={s.weight ?? (red ? 3 : 2.25)} strokeLinejoin="round" strokeLinecap="round" strokeDasharray={s.dash} />
                 {s.points?.map((p) => <circle key={`${p.month}-${p.value}`} cx={x(p.month)} cy={y(p.value)} r="4.5" fill={s.color} stroke="var(--surface)" strokeWidth="2" />)}
               </g>
             );

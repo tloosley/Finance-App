@@ -20,8 +20,13 @@ export function ShareSheet({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const c = ref.current?.getContext('2d');
     if (!c) return;
-    const css = getComputedStyle(document.documentElement);
-    const v = (n: string) => css.getPropertyValue(n).trim();
+    // The image is for other people, so it keeps the normal colours in red screen mode.
+    const root = document.documentElement;
+    root.removeAttribute('data-red');
+    const css = getComputedStyle(root);
+    const colors = Object.fromEntries(['--surface', '--muted', '--ink', '--line', '--s0', '--s1', '--s2'].map((n) => [n, css.getPropertyValue(n).trim()]));
+    root.toggleAttribute('data-red', d.settings.redScreen);
+    const v = (n: string) => colors[n]!;
     const font = (size: number, weight = 400) => { c.font = `${weight} ${size}px 'Hanken Grotesk', system-ui, sans-serif`; };
     const values = shown.rows.map((r) => valueOf(r, view));
     const paid = shown.rows.map((r) => r.paidInGbp);

@@ -57,8 +57,8 @@ export function readImport(text: string, current: AppData): ImportResult {
   if (format === 'trading-projections-backup') {
     const loaded = loadData((raw as { data?: unknown }).data);
     if (!loaded.ok) return loaded;
-    // Restoring must never uncover balances that are hidden now.
-    const next = { ...loaded.data, settings: { ...loaded.data.settings, hideBalances: current.settings.hideBalances || loaded.data.settings.hideBalances } };
+    // Restoring must never uncover balances that are hidden now, or make the screen unreadable.
+    const next = { ...loaded.data, settings: { ...loaded.data.settings, hideBalances: current.settings.hideBalances || loaded.data.settings.hideBalances, redScreen: current.settings.redScreen || loaded.data.settings.redScreen } };
     return { ok: true, kind: 'backup', next, changes: diff(current, next) };
   }
   return { ok: false, error: 'This file was not made by Trading Projections.' };
@@ -126,7 +126,7 @@ export function diff(a: AppData, b: AppData): Change[] {
   // Each part, with the line above that already covers it.
   const rest = (d: AppData): [string, unknown][] => [
     ['', { ...d.company, spacexSharesBn: 0, teslaSharesBn: 0 }],
-    ['', [d.settings.blend, d.settings.theme]],
+    ['', [d.settings.blend, d.settings.theme, d.settings.redScreen]],
     ['Merger terms', [d.merger.fixedName, d.merger.fixedShare, d.plan.customShare]],
     ["Today's money", d.settings.inflation],
     ['Future exchange rate', d.settings.futureFx],

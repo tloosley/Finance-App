@@ -260,6 +260,7 @@ export function Settings() {
       </Panel>
       <Panel title="Display">
         <Segmented label="Theme" value={s.theme} onChange={(theme) => setSettings({ theme })} options={[{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
+        <Toggle label="Red screen mode" hint="For when your phone has a red colour filter on. Uses only black, white and grey, with stronger outlines and patterned lines" on={s.redScreen} onChange={(redScreen) => setSettings({ redScreen })} />
         <Toggle label="Hide balances" hint="Covers £ and $ amounts and share counts" on={s.hideBalances} onChange={(hideBalances) => setSettings({ hideBalances })} />
       </Panel>
       {!isInstalled() && <Panel title="Install"><InstallSteps /></Panel>}
@@ -304,7 +305,7 @@ export function Backup() {
         <Sheet title="Reset everything?" onClose={() => setErasing(false)}>
           <p className="mb-5">You can undo this until you close the app. After that, only a backup can bring it back.</p>
           <div className="grid grid-cols-1 gap-2">
-            <Button kind="danger" onClick={() => { unlock(); update((x) => ({ ...demoData(), settings: { ...demoData().settings, theme: x.settings.theme }, prices: x.prices, ready: true }), 'Reset everything'); flush(); setErasing(false); toast('Reset to the demo', true); }}>Reset everything</Button>
+            <Button kind="danger" onClick={() => { unlock(); update((x) => ({ ...demoData(), settings: { ...demoData().settings, theme: x.settings.theme, redScreen: x.settings.redScreen }, prices: x.prices, ready: true }), 'Reset everything'); flush(); setErasing(false); toast('Reset to the demo', true); }}>Reset everything</Button>
             <Button onClick={() => setErasing(false)}>Keep my data</Button>
           </div>
         </Sheet>

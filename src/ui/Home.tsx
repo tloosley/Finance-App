@@ -68,7 +68,7 @@ export function Home() {
           <p className="mt-1 text-muted">{atStart ? `Today, ${date(todayDate)}${view === 'merged' ? ', if merged' : ''}` : `By the end of ${year}${d.settings.inflation.on ? ", in today's money" : ''}`}</p>
           <p ref={headline} className="text-[min(4rem,14vw)] leading-none font-bold tracking-tight" data-testid="projected">{m.full(value)}</p>
           <div className="mt-4 flex h-2 gap-0.5" aria-hidden="true">
-            <span className={cx('rounded-l-full', loss && 'rounded-r-full')} style={{ width: `${paidShare * 100}%`, background: 'var(--s0)' }} />
+            <span className={cx('hatch rounded-l-full', loss && 'rounded-r-full')} style={{ width: `${paidShare * 100}%`, background: 'var(--s0)' }} />
             {!loss && <span className="flex-1 rounded-r-full" style={{ background: view === 'merged' ? 'var(--s2)' : 'var(--s1)' }} />}
           </div>
           <dl className="mt-2 flex flex-wrap justify-between gap-x-4 gap-y-2">
