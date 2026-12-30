@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { readImport, type ImportResult } from '../data/importExport.ts';
-import { getState, update } from '../data/store.ts';
+import { getState, unlock, update } from '../data/store.ts';
 import { useData } from './hooks.ts';
 import { Button, Icon, Note, toast } from './kit.tsx';
 
@@ -10,7 +10,9 @@ export function ImportBox({ onDone }: { onDone?: () => void }) {
   const [text, setText] = useState('');
   const [result, setResult] = useState<ImportResult | null>(null);
   const check = (raw: string) => setResult(readImport(raw, getState().data));
-  const fresh = !useData().ready;
+  const d = useData();
+  const fresh = !d.ready;
+  const hidden = d.settings.hideBalances;
   if (result?.ok) {
     const { next, changes, kind } = result;
     return (
@@ -22,16 +24,16 @@ export function ImportBox({ onDone }: { onDone?: () => void }) {
             <div key={c.label} className="py-2">
               <dt className="font-medium">{c.label}</dt>
               <dd className="flex flex-wrap items-center gap-x-2 text-muted">
-                {c.from && <span>{c.from}</span>}
+                {c.from && <span>{hidden && c.secret ? '•••••' : c.from}</span>}
                 {c.from && c.to && <><Icon name="next" size={16} /><span className="sr-only">changes to</span></>}
-                {c.to && <span className="font-medium text-ink">{c.to}</span>}
+                {c.to && <span className="min-w-0 font-medium text-ink wrap-anywhere">{hidden && c.secret ? '•••••' : c.to}</span>}
               </dd>
             </div>
           ))}
         </dl>
         {kind === 'backup' && <Note kind="warn">Restoring a backup replaces everything in the app now.</Note>}
         <div className="flex flex-wrap gap-2">
-          <Button kind="main" onClick={() => { update(() => ({ ...next, ready: true }), 'Import'); setResult(null); setText(''); toast(kind === 'setup' ? 'Setup imported' : 'Backup restored', !fresh); onDone?.(); }}>{kind === 'setup' ? 'Import setup' : 'Restore backup'}</Button>
+          <Button kind="main" onClick={() => { unlock(); update(() => ({ ...next, ready: true }), fresh ? undefined : 'Import'); setResult(null); setText(''); toast(kind === 'setup' ? 'Setup imported' : 'Backup restored', !fresh); onDone?.(); }}>{kind === 'setup' ? 'Import setup' : 'Restore backup'}</Button>
           <Button onClick={() => setResult(null)}>Cancel</Button>
         </div>
       </div>

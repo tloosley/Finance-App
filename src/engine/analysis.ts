@@ -209,6 +209,6 @@ function addDrivers(
     stock === 'TSLA'
       ? wrap({ ...s, tesla: { ...s.tesla, dilution: s.tesla.dilution + d } })
       : wrap({ ...s, spacex: { ...s.spacex, dilutionEarly: s.spacex.dilutionEarly + d, dilutionLate: s.spacex.dilutionLate + d } });
-  add(`dilution-${stock}`, `${name} dilution`, '±1 point', diluted(0.01), diluted(-0.01));
+  add(`dilution-${stock}`, `${name} dilution`, '±1 point', diluted(-0.01), diluted(0.01));
   add(`after-${stock}`, `${stock} growth after last anchor`, '±2 points', wrap({ ...s, growthAfter: s.growthAfter - 0.02 }), wrap({ ...s, growthAfter: s.growthAfter + 0.02 }));
 }

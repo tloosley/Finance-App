@@ -17,7 +17,7 @@ export function projectionCsv(d: AppData, today: string, p: Projection): string 
     r.column.year ?? 'Today', r.column.months, r.fx, r.shares.TSLA, r.price.TSLA, r.valueUsd.TSLA, r.valueGbp.TSLA, r.shares.SPCX, r.price.SPCX, r.valueUsd.SPCX, r.valueGbp.SPCX,
     r.totalUsd, r.totalGbp, r.paidInGbp, r.gainGbp, r.merged.shares, r.merged.price, r.merged.valueUsd, r.merged.valueGbp, r.merged.gainGbp,
   ]);
-  const extras = activeExtras({ ...d, settings: { ...d.settings, inflation: { ...d.settings.inflation, on: false } } });
+  const extras = activeExtras({ ...d, settings: { ...d.settings, inflation: { ...d.settings.inflation, on: false } } }, today);
   const about = [
     ['Scenario', scenarioNames(d)], ['Mode', d.settings.mode === 'live' ? `Live, from ${date(today)}` : 'Spreadsheet'], ['Merger terms', termsName(d)],
     ['Options', extras.join('; ') || 'None'], ['Note', `${DISCLAIMER} Amounts are not adjusted for inflation.`],

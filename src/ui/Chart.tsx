@@ -83,6 +83,8 @@ export function LineChart({ months, years, series, focus, onFocus, full, axis = 
   };
   const pick = (clientX: number) => choose(nearest(x.invert(clientX - box.current!.getBoundingClientRect().left)));
   const dragging = useRef(false);
+  // Where a touch began, so that scrolling the page over the chart leaves the year alone.
+  const touch = useRef<{ x: number; y: number; at: number; moved: boolean } | null>(null);
   const slide = (m: number) => {
     const i = nearest(m);
     // An arrow key moves less than a year, so step to the next point in that direction.
@@ -106,7 +108,7 @@ export function LineChart({ months, years, series, focus, onFocus, full, axis = 
           {series.map((s) => {
             const v = s.values[at];
             return (
-              <li key={s.id} className="flex items-baseline justify-between gap-3">
+              <li key={s.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <span className="flex min-w-0 items-center gap-2">
                   <svg width="18" height="10" aria-hidden="true" className="shrink-0">
                     {s.points && s.values.every((q) => q === null) ? <circle cx="9" cy="5" r="4" fill={s.color} /> : <line x1="0" x2="18" y1="5" y2="5" stroke={s.color} strokeWidth="3" strokeDasharray={s.dash} />}
@@ -122,8 +124,21 @@ export function LineChart({ months, years, series, focus, onFocus, full, axis = 
       <p className="sr-only">{summary}</p>
       <div ref={box} className="relative select-none">
         <svg width={width} height={height} aria-hidden="true" className="block touch-pan-y"
-          onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); pick(e.clientX); }}
-          onPointerMove={(e) => { if (e.pointerType === 'mouse' ? e.buttons === 1 : true) pick(e.clientX); }}>
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            if (e.pointerType === 'mouse') pick(e.clientX);
+            else touch.current = { x: e.clientX, y: e.clientY, at, moved: false };
+          }}
+          onPointerMove={(e) => {
+            if (e.pointerType === 'mouse') { if (e.buttons === 1) pick(e.clientX); return; }
+            const t = touch.current;
+            if (!t) return;
+            const [dx, dy] = [Math.abs(e.clientX - t.x), Math.abs(e.clientY - t.y)];
+            if (!t.moved && dx > 8 && dx > dy) t.moved = true;
+            if (t.moved) pick(e.clientX);
+          }}
+          onPointerUp={(e) => { if (touch.current && Math.abs(e.clientY - touch.current.y) < 12) pick(e.clientX); touch.current = null; }}
+          onPointerCancel={() => { touch.current = null; }}>
           <rect width={width} height={height} fill="transparent" />
           {y.ticks(4).map((t) => (
             <line key={t} x1={PAD.left} x2={width - PAD.right} y1={y(t)} y2={y(t)} stroke="var(--line)" />
@@ -166,7 +181,7 @@ export function LineChart({ months, years, series, focus, onFocus, full, axis = 
             </g>
           </svg>
           <input type="range" className="ruler" aria-label="Year" min={months[0]} max={months.at(-1)} step="any" value={months[at]} onChange={(e) => slide(Number(e.target.value))}
-            onPointerDown={() => { dragging.current = true; }} onPointerCancel={() => { dragging.current = false; }} onPointerUp={(e) => { dragging.current = false; pick(e.clientX); }}
+            onPointerDown={(e) => { dragging.current = true; touch.current = { x: e.clientX, y: e.clientY, at, moved: false }; }} onPointerCancel={() => { dragging.current = false; if (touch.current) choose(touch.current.at); touch.current = null; }} onPointerUp={(e) => { dragging.current = false; touch.current = null; pick(e.clientX); }}
             aria-valuetext={`${started ? startName : `End of ${focus}`}: ${series.map((s) => { const v = s.values[at]; return `${s.name} ${v == null ? 'no value' : full(v)}`; }).join(', ')}`}
             style={{ left: startX - THUMB / 2, width: Math.max(THUMB, to - startX + THUMB) }} />
         </div>

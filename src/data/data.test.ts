@@ -51,6 +51,38 @@ describe('import', () => {
   });
 });
 
+describe('import details', () => {
+  const buy = (date: string) => ({ id: date, date, stock: 'TSLA' as const, shares: 1, priceUsd: 300, fx: 1.2, account: 'isa' as const, alreadyHeld: false });
+  it('keeps adding purchases made after the setup was written', () => {
+    const d = { ...importOk(setup).next, purchases: [buy('2026-10-01'), buy('2026-12-01')] };
+    const r = importOk(setup, d);
+    expect(r.next.purchases.map((p) => p.alreadyHeld)).toEqual([true, false]);
+    expect(heldShares(r.next, 'TSLA')).toBe(12);
+  });
+  it('lists every kind of change in a backup, and none when nothing changed', () => {
+    const d = importOk(setup).next;
+    const lines = (next: AppData) => { const r = readImport(makeBackup(next, today), d); if (!r.ok) throw new Error(r.error); return r.changes.map((c) => c.label); };
+    // Key order must not matter.
+    expect(lines({ ...d, scenarios: d.scenarios.map((x) => Object.fromEntries(Object.entries(x).reverse()) as typeof x) })).toEqual([]);
+    expect(lines({ ...d, plan: { ...d.plan, lumpSums: [{ month: '2027-05', amountGbp: 10 }] } })).toEqual(['Lump sums']);
+    expect(lines({ ...d, plan: { ...d.plan, annualIncrease: 0.05, stopAfter: '2030-01', mergerYear: 2030 } })).toEqual(['Yearly increase', 'Last contribution', 'Merger date']);
+    expect(lines({ ...d, settings: { ...d.settings, inflation: { on: true, rate: 0.03 }, horizon: 2030 } })).toEqual(['Project up to', "Today's money"]);
+    expect(lines({ ...d, settings: { ...d.settings, blend: { x: 100 } } })).toEqual(['Other settings']);
+  });
+  it('keeps balances hidden when restoring a backup made while they were shown', () => {
+    const d = demoData();
+    const r = readImport(makeBackup(d, today), { ...d, settings: { ...d.settings, hideBalances: true } });
+    expect(r.ok && r.next.settings.hideBalances).toBe(true);
+  });
+  it('puts the built-in scenarios back when none can be used', () => {
+    const d = importOk(setup).next;
+    const only = { ...d, scenarios: [{ ...setup.scenarios[0]!, referenceOnly: true }] } as AppData;
+    const r = loadData(JSON.parse(JSON.stringify(only)));
+    if (!r.ok) throw new Error(r.error);
+    expect(project(toInputs(r.data, today)).rows.every((x) => Number.isFinite(x.totalGbp))).toBe(true);
+  });
+});
+
 describe('migration', () => {
   const old = () => {
     const d = structuredClone(demoData()) as unknown as Record<string, unknown> & { settings: Record<string, unknown> };
@@ -118,6 +150,65 @@ describe('store', () => {
     expect(s.getState().data.plan.monthlyGbp).toBe(200);
     s.redo();
     expect(s.getState().data.plan.monthlyGbp).toBe(220);
+  });
+  it('does not uncover balances, change the look or bring back old prices on undo', async () => {
+    const s = await import('./store.ts');
+    s.update(monthly(300), 'Monthly amount');
+    s.update((d) => applyQuotes({ ...d, settings: { ...d.settings, hideBalances: true, theme: 'dark', focusYear: 2040 } }, { TSLA: { value: 999, date: '2026-12-28' } }, today));
+    s.undo();
+    const { plan, settings, prices } = s.getState().data;
+    expect([plan.monthlyGbp, settings.hideBalances, settings.theme, settings.focusYear, prices.TSLA.value]).toEqual([200, true, 'dark', 2040, 999]);
+    s.update((d) => ({ ...d, settings: { ...d.settings, hideBalances: false } }));
+    s.redo();
+    expect([s.getState().data.plan.monthlyGbp, s.getState().data.settings.hideBalances]).toEqual([300, false]);
+  });
+  it('still brings back a manual price on undo', async () => {
+    const s = await import('./store.ts');
+    const manual = (value: number | null) => (d: AppData) => ({ ...d, prices: { ...d.prices, TSLA: { ...d.prices.TSLA, manual: value ? { value, date: today } : null } } });
+    s.update(manual(500), 'Manual price');
+    s.update(manual(null), 'Reset price');
+    s.undo();
+    expect(s.getState().data.prices.TSLA.manual?.value).toBe(500);
+  });
+  it('never saves something it could not read back', async () => {
+    const s = await import('./store.ts');
+    s.update(monthly(300), 'Monthly amount');
+    s.flush();
+    s.update(monthly(-1), 'Monthly amount');
+    s.flush();
+    expect(s.getState().problem).toContain('cannot be saved');
+    expect(JSON.parse(localStorage.getItem(s.KEY)!).plan.monthlyGbp).toBe(300);
+    s.undo();
+    s.flush();
+    expect(s.getState().problem).toBeNull();
+  });
+  it('leaves unreadable data alone when there is no room for a copy', async () => {
+    const bad = '{"version":2,"oops":true}';
+    localStorage.setItem('trading-projections:data', bad);
+    const real = Storage.prototype.setItem;
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, x: string) { if (k.includes('damaged') || k.includes('unread')) throw new Error('full'); real.call(this, k, x); });
+    const s = await import('./store.ts');
+    if (localStorage.getItem(s.DAMAGED_KEY)) throw new Error('the copy should have failed');
+    s.update(monthly(300), 'Monthly amount');
+    s.flush();
+    expect(localStorage.getItem(s.KEY)).toBe(bad);
+    expect(s.unreadable()).toBe(bad);
+    s.unlock();
+    s.update(monthly(310), 'Monthly amount');
+    s.flush();
+    expect(JSON.parse(localStorage.getItem(s.KEY)!).plan.monthlyGbp).toBe(310);
+    full.mockRestore();
+  });
+  it('keeps undo when another tab changes only the look', async () => {
+    const s = await import('./store.ts');
+    s.update(monthly(300), 'Monthly amount');
+    s.flush();
+    const tell = (d: AppData) => { const newValue = JSON.stringify(d); localStorage.setItem(s.KEY, newValue); window.dispatchEvent(new StorageEvent('storage', { key: s.KEY, newValue })); };
+    const d = s.getState().data;
+    tell({ ...d, settings: { ...d.settings, theme: 'dark' } });
+    expect([s.getState().data.settings.theme, s.getState().past.length]).toEqual(['dark', 1]);
+    tell(monthly(400)(d));
+    expect([s.getState().data.plan.monthlyGbp, s.getState().past.length]).toEqual([400, 0]);
   });
   it('keeps a copy of unreadable data', async () => {
     localStorage.setItem('trading-projections:data', '{"version":2,"oops":true}');

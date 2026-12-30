@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react';
 import { realityCheck, type Row, type Stock } from '../engine/index.ts';
 import { Basis, HorizonNote, ViewSwitch } from './common.tsx';
 import { DataTable } from './Chart.tsx';
-import { number, percent, price, signedPercent, trillions } from './format.ts';
+import { gainPercent, number, price, signedPercent, trillions } from './format.ts';
 import { setFocusYear, useData, useFocusYear, useMoney, useRun, useToday } from './hooks.ts';
 import { Button, cx, Detail, download, Icon, Segmented, toast } from './kit.tsx';
 import { Page } from './common.tsx';
 import { projectionCsv } from './csv.ts';
+import { PriceButton, PriceSheet, type PriceOf } from './PriceStory.tsx';
 
 export function Projections() {
   const d = useData();
@@ -32,7 +33,7 @@ export function Projections() {
   }, [shown, merged, m]);
 
   return (
-    <Page title="Projections" action={<Button onClick={() => { download(`projection-${today}.csv`, projectionCsv(d, today, nominal), 'text/csv;charset=utf-8'); toast('CSV saved'); }}>Export CSV</Button>}>
+    <Page title="Projections" action={<Button onClick={() => { download(`projection-${today}.csv`, projectionCsv(d, today, nominal), 'text/csv;charset=utf-8'); toast(d.settings.hideBalances ? 'CSV saved. It shows your balances in full.' : 'CSV saved'); }}>Export CSV</Button>}>
       <div className="grid grid-cols-1 gap-3 px-4 sm:grid-cols-2 sm:px-0">
         <ViewSwitch />
         <Segmented label="Layout" value={layout} onChange={setLayout} options={[{ value: 'cards', label: 'Years' }, { value: 'table', label: 'Table' }]} />
@@ -53,6 +54,13 @@ export function Projections() {
   );
 }
 
+/** Opening a year closes the one above it, so scroll to keep the tapped heading under the finger. */
+function holdStill(el: HTMLElement) {
+  const top = el.getBoundingClientRect().top;
+  const fix = () => window.scrollBy({ top: el.getBoundingClientRect().top - top, behavior: 'instant' });
+  requestAnimationFrame(() => { fix(); requestAnimationFrame(fix); });
+}
+
 function YearCard({ row, first, merged, open }: { row: Row; first: Row; merged: boolean; open: boolean }) {
   const m = useMoney();
   const value = merged ? row.merged.valueGbp : row.totalGbp;
@@ -61,14 +69,16 @@ function YearCard({ row, first, merged, open }: { row: Row; first: Row; merged: 
   const months = row.column.months;
   const checks = (['TSLA', 'SPCX'] as Stock[]).map((s) => realityCheck(row.price[s], row.companySharesBn[s], first.price[s], months));
   const extreme = year !== null && checks.some((c) => c.warnings.length > 0);
+  const [asking, setAsking] = useState<PriceOf | null>(null);
+  const shareOf = (of: PriceOf, value: number) => (year === null ? price(value) : <PriceButton value={value} label={`How ${of === 'merged' ? 'the merged price' : of} gets there by ${year}`} onClick={() => setAsking(of)} />);
   const caps = checks[0]!.marketCapTn + checks[1]!.marketCapTn;
   return (
     <li className="border-b border-line last:border-0">
       <details open={open} onToggle={(e) => { if (e.currentTarget.open && year && !open) setFocusYear(year); }} name="year">
-        <summary className="grid min-h-16 grid-cols-[3.5rem_1fr_auto_1.5rem] items-center gap-2 px-4 py-2.5">
-          <span className="font-semibold">{year ?? 'Today'}</span>
-          <span className="text-lg font-semibold">{m.full(value)}{extreme && <span className="ml-1.5 inline-block align-middle text-warn-ink"><Icon name="warn" size={18} /><span className="sr-only">Extreme assumptions</span></span>}</span>
-          <span className="text-right text-sm text-muted">{year ? m.gain(gain) : ''}</span>
+        <summary onClick={(e) => holdStill(e.currentTarget)} className="grid min-h-16 grid-cols-[auto_1fr_1.5rem] items-center gap-2 px-4 py-2.5">
+          <span className="min-w-14 font-semibold">{year ?? 'Today'}</span>
+          <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2"><span className="text-lg font-semibold">{m.full(value)}{extreme && <span className="ml-1.5 inline-block align-middle text-warn-ink"><Icon name="warn" size={18} /><span className="sr-only">Extreme assumptions</span></span>}</span>
+          <span className="text-right text-sm text-muted">{year ? m.gain(gain) : ''}</span></span>
           <Icon name="chevron" size={20} className="chevron text-muted" />
         </summary>
         <div className="grid grid-cols-1 gap-4 px-4 pb-4">
@@ -77,7 +87,7 @@ function YearCard({ row, first, merged, open }: { row: Row; first: Row; merged: 
               <h2 className="font-semibold">Merged company</h2>
               <dl>
                 <Detail label="Shares you hold">{m.qty(number(row.merged.shares!, 4))}</Detail>
-                <Detail label="Share price">{price(row.merged.price!)}</Detail>
+                <Detail label="Share price">{shareOf('merged', row.merged.price!)}</Detail>
                 <Detail label="Implied company value">{trillions(caps)}</Detail>
               </dl>
               <Checks rows={[['Tesla part', checks[0]!], ['SpaceX part', checks[1]!]]} show={extreme} />
@@ -90,7 +100,7 @@ function YearCard({ row, first, merged, open }: { row: Row; first: Row; merged: 
                   <h2 className="font-semibold">{s}</h2>
                   <dl>
                     <Detail label="Shares you hold">{m.qty(number(row.shares[s], 4))}</Detail>
-                    <Detail label="Share price">{price(row.price[s])}</Detail>
+                    <Detail label="Share price">{shareOf(s, row.price[s])}</Detail>
                     <Detail label="Implied company value">{trillions(checks[i]!.marketCapTn)}</Detail>
                     {checks[i]!.annualGrowth !== null && <Detail label="Price growth from today">{signedPercent(checks[i]!.annualGrowth!)} a year</Detail>}
                     <Detail label="Your holding">{m.full(row.valueGbp[s])} <span className="text-muted">({m.full(row.valueUsd[s], '$')})</span></Detail>
@@ -104,10 +114,11 @@ function YearCard({ row, first, merged, open }: { row: Row; first: Row; merged: 
             <Detail label="Total value" strong>{m.full(value)}</Detail>
             <Detail label="In dollars">{m.full(merged ? row.merged.valueUsd : row.totalUsd, '$')}</Detail>
             <Detail label="Paid in">{m.full(row.paidInGbp)}</Detail>
-            <Detail label="Gain since today">{m.gain(gain)} {row.paidInGbp > 0 && <span className="text-muted">({percent(gain / row.paidInGbp, 0)})</span>}</Detail>
+            <Detail label="Gain since today">{m.gain(gain)} {row.paidInGbp > 0 && <span className="text-muted">({gainPercent(gain, row.paidInGbp)})</span>}</Detail>
           </dl>
         </div>
       </details>
+      {asking && <PriceSheet row={row} of={asking} onClose={() => setAsking(null)} />}
     </li>
   );
 }

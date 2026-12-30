@@ -18,9 +18,17 @@ export function scenarioNames(d: AppData, plan: Plan = d.plan): string {
   return t === s ? `${t} for both stocks` : `${t} for TSLA, ${s} for SPCX`;
 }
 
+/** When the chosen merger happens, given that its year may have passed or be after the last year shown. */
+export function mergerTiming(d: AppData, today: string, plan: Plan = d.plan): 'now' | 'passed' | 'beyond' | 'later' {
+  if (plan.mergerYear === null) return 'now';
+  const first = firstYear(timelineOf(d, today));
+  return plan.mergerYear < first ? 'passed' : plan.mergerYear > Math.max(first, d.settings.horizon) ? 'beyond' : 'later';
+}
+
 /** Options that are switched on and change the standard result. */
-export function activeExtras(d: AppData, plan: Plan = d.plan): string[] {
+export function activeExtras(d: AppData, today: string, plan: Plan = d.plan): string[] {
   const s = d.settings;
+  const when = mergerTiming(d, today, plan);
   return [
     s.inflation.on && `in today's money at ${percent(s.inflation.rate)} inflation`,
     s.futureFx.on && `GBPUSD moving to ${number(s.futureFx.rate)} by ${s.futureFx.byYear}`,
@@ -28,7 +36,9 @@ export function activeExtras(d: AppData, plan: Plan = d.plan): string[] {
     plan.lumpSums.length > 0 && `${plan.lumpSums.length} lump sum${plan.lumpSums.length > 1 ? 's' : ''}`,
     plan.pause && 'a contribution pause',
     plan.stopAfter && 'contributions that stop',
-    plan.view === 'merged' && plan.mergerYear && `merger at the end of ${plan.mergerYear}`,
+    plan.view === 'merged' && when === 'later' && `merger at the end of ${plan.mergerYear}`,
+    plan.view === 'merged' && when === 'beyond' && `no merger yet, because ${plan.mergerYear} is after the last year shown`,
+    plan.view === 'merged' && when === 'passed' && `merger counted as today, because ${plan.mergerYear} has passed`,
   ].filter((x): x is string => Boolean(x));
 }
 
@@ -38,7 +48,7 @@ export function Basis({ plan, view, scenarios, className }: { plan?: Plan; view?
   const today = useToday();
   const p = plan ?? d.plan;
   const v = view ?? p.view;
-  const extras = activeExtras(d, { ...p, view: v });
+  const extras = activeExtras(d, today, { ...p, view: v });
   const joins = scenarios ? null : catchUpNote(d, today, p);
   return (
     <div className={cx('px-4 text-sm text-muted sm:px-0', className)}>
@@ -104,8 +114,8 @@ export const Page = ({ title, back, children, action }: { title: string; back?: 
   <>
     <header className="px-4 pt-2 pb-3 sm:px-0">
       {back && <a href={back[0]} className="-ml-1.5 inline-flex min-h-11 items-center text-accent"><Icon name="back" size={20} />{back[1]}</a>}
-      <div className="flex min-h-11 items-center justify-between gap-3">
-        <h1 tabIndex={-1} className="text-2xl font-bold tracking-tight">{title}</h1>
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h1 tabIndex={-1} className="min-w-0 text-2xl font-bold tracking-tight wrap-break-word">{title}</h1>
         {action}
       </div>
     </header>

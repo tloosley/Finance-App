@@ -1,8 +1,8 @@
 import { useDeferredValue, useMemo, useState } from 'react';
-import { blend, breakEven, firstYear, flatReturn, mergedBreakEven, monthlyNeeded, rowForYear, sensitivity, valueOf, yearReaching, type Row } from '../engine/index.ts';
+import { blend, breakEven, flatReturn, mergedBreakEven, monthlyNeeded, rowForYear, sensitivity, valueOf, yearReaching, type Row } from '../engine/index.ts';
 import type { AppData } from '../data/schema.ts';
-import { isSelectable, timelineOf } from '../data/select.ts';
-import { Basis, Page, ViewSwitch } from './common.tsx';
+import { isSelectable } from '../data/select.ts';
+import { Basis, mergerTiming, Page, ViewSwitch } from './common.tsx';
 import { LineChart } from './Chart.tsx';
 import { number, percent, price, signedPercent } from './format.ts';
 import { setFocusYear, setPlan, setSettings, useData, useFocusYear, useMoney, useRun, useToday } from './hooks.ts';
@@ -26,6 +26,8 @@ export function Goal() {
   const reached = yearReaching(shown, target, view);
   const row = rowForYear(nominal, year);
   const needed = useMemo(() => monthlyNeeded(input, target / deflator(d, row), year, view), [input, target, d, row, year, view]);
+  // Zero a month may only be enough because of lump sums.
+  const lumps = d.plan.lumpSums.length > 0 && needed === 0 && monthlyNeeded({ ...input, contributions: { ...input.contributions, lumpSums: [] } }, target / deflator(d, row), year, view) !== 0;
   return (
     <Page title="Goal finder" back={BACK}>
       <Panel>
@@ -39,7 +41,7 @@ export function Goal() {
         <h2 className="text-muted">At {m.full(d.plan.monthlyGbp)} a month, you reach {m.full(target)}</h2>
         <p className="mt-1 text-3xl font-bold">{reached === 'now' ? 'Already there' : reached ? `By the end of ${reached}` : `Not by ${nominal.rows.at(-1)!.column.year}`}</p>
         <h2 className="mt-6 text-muted">To reach it by the end of {year}, you need</h2>
-        <p className="mt-1 text-3xl font-bold">{needed === null ? 'No amount is enough' : needed === 0 ? 'No more contributions' : `${m.hidden ? m.full(0) : `£${number(Math.ceil(needed), 0)}`} a month`}</p>
+        <p className="mt-1 text-3xl font-bold">{needed === null ? 'No amount is enough' : needed === 0 ? (lumps ? 'Nothing beyond your lump sums' : 'No more contributions') : `${m.hidden ? m.full(0) : `£${number(Math.ceil(needed), 0)}`} a month`}</p>
         {needed !== null && needed > 0 && <p className="mt-1 text-muted">Starting now, with your other contribution settings unchanged.</p>}
       </Panel>
       <Basis />
@@ -69,8 +71,8 @@ export function BlendPage() {
         <p className="mb-3">Give each scenario your own chance of happening. Each one is used for both stocks.</p>
         <div className="grid grid-cols-1 gap-3">
           {usable.map((s) => (
-            <div key={s.id} className="flex items-center justify-between gap-3">
-              <span aria-hidden="true">{s.name}</span>
+            <div key={s.id} className="flex flex-wrap items-center justify-between gap-x-3">
+              <span aria-hidden="true" className="min-w-0">{s.name}</span>
               <NumberField label={`${s.name} weight`} hideLabel compact suffix="%" value={weights[s.id] ?? 0} min={0} max={100} digits={2} onChange={(n) => setSettings({ blend: { ...weights, [s.id]: n } }, 'Blend weights', `blend-${s.id}`)} />
             </div>
           ))}
@@ -209,25 +211,26 @@ export function MergerExplorer() {
   const [year] = useFocusYear();
   const p = d.plan;
   const deal = nominal.merger;
-  const first = firstYear(timelineOf(d, today));
   const row = rowForYear(shown, year);
-  const when = nominal.rows[deal.completionIndex]!.column.year;
+  const when = deal.completionIndex === null ? null : nominal.rows[deal.completionIndex]!.column.year;
+  const timing = mergerTiming(d, today);
   const share = p.terms === 'market' ? deal.spacexShare : input.merger.terms.kind === 'fixed' ? input.merger.terms.spacexShare : 0.5;
   const end = rowForYear(nominal, year);
   return (
     <Page title="Merger explorer" back={BACK}>
       <Panel>
         <div className="grid grid-cols-1 gap-4">
-          <Segmented label="Deal terms" value={p.terms} onChange={(terms) => setPlan(terms === 'custom' && p.terms !== 'custom' ? { terms, customShare: Math.round(share * 100) / 100 } : { terms }, 'Merger terms')}
+          <Segmented label="Deal terms" value={p.terms} onChange={(terms) => setPlan(terms === 'custom' && p.terms !== 'custom' ? { terms, customShare: Math.min(0.99, Math.max(0.01, Math.round(share * 100) / 100)) } : { terms }, 'Merger terms')}
             options={[{ value: 'market', label: 'Market ratio' }, { value: 'fixed', label: 'Set deal' }, { value: 'custom', label: 'Custom' }]} />
           {p.terms === 'custom' ? (
             <SliderField label="SpaceX holders get" suffix="%" scale={100} digits={2} min={0.01} max={0.99} step={0.01} value={p.customShare} onChange={(customShare) => setPlan({ customShare }, 'Deal split', 'deal')} ends={['Tesla holders favoured', 'SpaceX holders favoured']} />
           ) : <p>{p.terms === 'fixed' ? `${d.merger.fixedName}: SpaceX holders` : "At market prices, SpaceX holders"} get <strong>{percent(share, 2)}</strong> of the merged company.</p>}
-          <SelectField label="Merger completes" value={p.mergerYear === null || p.mergerYear < first ? 'now' : String(p.mergerYear)} onChange={(v) => setPlan({ mergerYear: v === 'now' ? null : Number(v) }, 'Merger date')}
-            options={[{ value: 'now', label: 'Today' }, ...nominal.rows.slice(1).map((r) => ({ value: String(r.column.year), label: `End of ${r.column.year}` }))]} />
+          <SelectField label="Merger completes" value={p.mergerYear === null ? 'now' : String(p.mergerYear)} onChange={(v) => setPlan({ mergerYear: v === 'now' ? null : Number(v) }, 'Merger date')}
+            options={[{ value: 'now', label: 'Today' }, ...(timing === 'passed' || timing === 'beyond' ? [{ value: String(p.mergerYear), label: `End of ${p.mergerYear}, ${timing === 'passed' ? 'now passed' : 'after your last year'}` }] : []), ...nominal.rows.slice(1).map((r) => ({ value: String(r.column.year), label: `End of ${r.column.year}` }))]} />
         </div>
       </Panel>
-      <Panel title="Effect of the deal terms alone">
+      {timing === 'passed' && <div className="px-4 sm:px-0"><Note kind="warn">{p.mergerYear} has passed, so the merger is counted as completing today.</Note></div>}
+      {timing === 'beyond' ? <Panel><Note>The merger comes after {nominal.rows.at(-1)!.column.year}, the last year shown, so it has no effect here. Choose an earlier date, or a later last year in <a className="text-accent underline" href="#/more/settings">Settings</a>.</Note></Panel> : <Panel title="Effect of the deal terms alone">
         <p className="text-3xl font-bold">{Math.abs(deal.dayOneGbp) < 0.5 ? 'No gain or loss' : m.gain(deal.dayOneGbp)}</p>
         <p className="mt-1 text-muted">{when ? `On completion at the end of ${when}` : 'If it completed today'}, before any growth.</p>
         <dl className="mt-3">
@@ -236,7 +239,7 @@ export function MergerExplorer() {
           <Detail label="Merged shares per TSLA">{number(deal.perTSLA, 6)}</Detail>
           <Detail label="Merged shares per SPCX">{number(deal.perSPCX, 6)}</Detail>
         </dl>
-      </Panel>
+      </Panel>}
       <Panel title={`By the end of ${year}`}>
         <YearSelect />
         <dl className="mt-3">

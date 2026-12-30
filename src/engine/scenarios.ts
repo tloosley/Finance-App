@@ -126,9 +126,15 @@ export function stockPath(
     { month: recorded, value: base },
     ...anchors.filter((a) => a.month > recorded).map((a) => ({ month: a.month, value: a.shares })),
   ];
-  const dilution = stock === 'TSLA' ? s.tesla.dilution : s.spacex.dilutionLate;
+  // Past the last known count, dilution carries on, and SpaceX changes rate when its early years end.
+  const lastShares = sharePoints.at(-1)!;
+  const grown = (month: number) => {
+    const years = (month - monthsToYearEnd(t, c.baseYear)) / 12;
+    if (stock === 'TSLA') return (1 + s.tesla.dilution) ** years;
+    return (1 + s.spacex.dilutionEarly) ** Math.min(years, s.earlyDilutionYears) * (1 + s.spacex.dilutionLate) ** Math.max(years - s.earlyDilutionYears, 0);
+  };
   return {
     price: (m) => geometricPath(pricePoints, m, s.growthAfter),
-    sharesBn: (m) => geometricPath(sharePoints, m, dilution),
+    sharesBn: (m) => (m <= lastShares.month ? geometricPath(sharePoints, m) : lastShares.value * (grown(m) / grown(lastShares.month))),
   };
 }

@@ -134,7 +134,8 @@ export interface MergerResult {
   spacexShare: number;
   perTSLA: number;
   perSPCX: number;
-  completionIndex: number;
+  /** Null when the merger comes after the last projected year. */
+  completionIndex: number | null;
   separateValueGbp: number;
   mergedValueGbp: number;
   /** Gain or loss on completion day caused only by the deal terms. */

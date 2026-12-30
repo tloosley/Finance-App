@@ -7,12 +7,18 @@ on:
     # 21:47 UTC on weekdays: after the US close (20:00 or 21:00 UTC) all year round.
     - cron: '47 21 * * 1-5'
   workflow_dispatch:
+    inputs:
+      accept_large_moves:
+        description: Accept large price moves, for example after a stock split
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: app-${{ github.ref }}
+  # Price runs have their own group, so a push never cancels one that is waiting.
+  group: app-${{ github.ref }}-${{ github.event_name == 'push' && 'push' || 'prices' }}
   # Never interrupt a deploy; on other branches only the newest push matters.
   cancel-in-progress: ${{ github.ref_name != github.event.repository.default_branch }}
 
@@ -28,6 +34,8 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - run: node scripts/fetch-prices.mjs
+        env:
+          ACCEPT_LARGE_MOVES: ${{ inputs.accept_large_moves }}
       - name: Commit changed prices
         run: |
           git diff --quiet -- public/prices.json && exit 0
@@ -76,6 +84,9 @@ jobs:
     needs: build
     if: ${{ !cancelled() && needs.build.result == 'success' && github.ref_name == github.event.repository.default_branch }}
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write

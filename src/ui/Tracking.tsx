@@ -64,6 +64,9 @@ function PurchaseSheet({ start, onClose }: { start: Purchase | null; onClose: ()
   const d = useData();
   const today = useToday();
   const [p, setP] = useState<Purchase>(() => start ?? { id: newId(), date: today, stock: 'TSLA', shares: 0, priceUsd: priceOf(d, 'TSLA'), fx: priceOf(d, 'GBPUSD'), account: 'isa', alreadyHeld: false });
+  const m = useMoney();
+  // A price or rate that was typed in stays when the stock is switched.
+  const [typed, setTyped] = useState(start !== null);
   const set = (x: Partial<Purchase>) => setP((old) => ({ ...old, ...x }));
   const goodDate = /^\d{4}-\d{2}-\d{2}$/.test(p.date) && p.date <= today;
   const ok = goodDate && p.shares > 0;
@@ -75,16 +78,16 @@ function PurchaseSheet({ start, onClose }: { start: Purchase | null; onClose: ()
   return (
     <Sheet title={start ? 'Edit purchase' : 'Log purchase'} onClose={onClose}>
       <form className="grid grid-cols-1 gap-4" onSubmit={(e) => { e.preventDefault(); if (ok) save(); }}>
-        <Segmented label="Stock" value={p.stock} onChange={(stock) => set({ stock, ...(start ? {} : { priceUsd: priceOf(d, stock) }) })} options={[{ value: 'TSLA', label: 'TSLA' }, { value: 'SPCX', label: 'SPCX' }]} />
+        <Segmented label="Stock" value={p.stock} onChange={(stock) => set({ stock, ...(typed ? {} : { priceUsd: priceOf(d, stock) }) })} options={[{ value: 'TSLA', label: 'TSLA' }, { value: 'SPCX', label: 'SPCX' }]} />
         <TextField type="date" label="Date" max={today} value={p.date} onChange={(v) => set({ date: v })} hint={goodDate ? undefined : 'Choose today or an earlier date.'} />
-        <NumberField label="Shares" value={p.shares} onChange={(shares) => set({ shares })} />
+        <NumberField label="Shares" masked={m.hidden} value={p.shares} onChange={(shares) => set({ shares })} />
         <div className="grid grid-cols-2 gap-3">
-          <NumberField label="Price per share" prefix="$" min={0.0001} max={1e6} value={p.priceUsd} onChange={(priceUsd) => set({ priceUsd })} />
+          <NumberField label="Price per share" prefix="$" min={0.0001} max={1e6} value={p.priceUsd} onChange={(priceUsd) => { setTyped(true); set({ priceUsd }); }} />
           <NumberField label="GBPUSD rate" min={0.1} max={10} value={p.fx} onChange={(fx) => set({ fx })} />
         </div>
         <SelectField label="Account" value={p.account} onChange={(account: Account) => set({ account })} options={ACCOUNTS} />
         <Toggle label="Already in my holdings" hint="On records the cost without adding shares" on={p.alreadyHeld} onChange={(alreadyHeld) => set({ alreadyHeld })} />
-        <p>Cost: <strong>£{number((p.shares * p.priceUsd) / p.fx, 2, 2)}</strong></p>
+        <p>Cost: <strong>{m.hidden ? m.full(0) : `£${number((p.shares * p.priceUsd) / p.fx, 2, 2)}`}</strong></p>
         <Button kind="main" type="submit" disabled={!ok}>{start ? 'Save purchase' : 'Log purchase'}</Button>
         {start && <Button kind="danger" onClick={() => { update((x) => ({ ...x, purchases: x.purchases.filter((q) => q.id !== p.id) }), 'Delete purchase'); toast('Purchase deleted', true); onClose(); }}>Delete purchase</Button>}
       </form>
@@ -97,7 +100,7 @@ export function Snapshots() {
   const today = useToday();
   const m = useMoney();
   const { nominal } = useRun();
-  const [focus] = useFocusYear();
+  const [focus, , , last] = useFocusYear();
   const list = [...d.snapshots].sort((a, b) => a.date.localeCompare(b.date));
   const base = list[0];
   const now = nominal.rows[0]!;
@@ -115,9 +118,9 @@ export function Snapshots() {
   const offset = (iso: string) => -daysBetween(iso, today) / 30.4375;
   const t = timelineOf(d, today);
   const live = { mode: 'live' as const, today, horizon: d.settings.horizon };
-  const path = base ? [{ month: offset(base.date), value: base.valueGbp }, ...base.projection.map((p) => ({ month: monthsToYearEnd(t.mode === 'live' ? t : live, p.year), value: p.valueGbp }))].filter((p, i) => i === 0 || p.month > offset(base.date)) : [];
+  const path = base ? [{ month: offset(base.date), value: base.valueGbp }, ...base.projection.filter((p) => p.year <= last).map((p) => ({ month: monthsToYearEnd(t.mode === 'live' ? t : live, p.year), value: p.valueGbp }))].filter((p, i) => i === 0 || p.month > offset(base.date)) : [];
   const expected = (iso: string) => (path.length > 1 && path.every((p) => p.value > 0) ? geometricPath(path, offset(iso)) : null);
-  const years = base ? [null, ...base.projection.map((p) => p.year)].slice(0, path.length) : [];
+  const years = base ? [null, ...base.projection.filter((p) => p.year <= last).map((p) => p.year)].slice(0, path.length) : [];
   const shownYear = years.includes(focus) ? focus : (years[1] ?? focus);
   return (
     <Page title="Snapshots" back={BACK} action={<Button kind="main" onClick={save}>{list.some((s) => s.date === today) ? 'Update today' : 'Save today'}</Button>}>
