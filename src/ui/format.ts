@@ -29,6 +29,8 @@ export function short(n: number, symbol = '£'): string {
 export const number = (n: number, max = 4, min = 0): string => n.toLocaleString('en-GB', { maximumFractionDigits: max, minimumFractionDigits: min }).replace('-', '−');
 export const percent = (fraction: number, digits = 1): string => `${number(fraction * 100, digits)}%`;
 export const signedPercent = (fraction: number, digits = 1): string => (fraction > 0 ? '+' : '') + percent(fraction, digits);
+/** Gain as a share of what was paid in, or a dash when nothing was. */
+export const gainPercent = (gain: number, paidIn: number): string => (paidIn > 0 ? signedPercent(gain / paidIn, 0) : '–');
 export const signed = (text: string, n: number): string => (Math.round(n) > 0 ? `+${text}` : text);
 
 export function trillions(tn: number): string {

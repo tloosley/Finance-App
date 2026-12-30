@@ -13,5 +13,5 @@ export default defineConfig({
     { name: 'phone-dark', use: { ...phone, colorScheme: 'dark' }, testMatch: /pages/ },
     { name: 'desktop', use: { ...devices['Desktop Chrome'], locale: 'en-GB' }, testMatch: /pages/ },
   ],
-  webServer: { command: 'npx vite preview --port 4174 --strictPort', url: 'http://localhost:4174/Finance-App/', reuseExistingServer: !process.env.CI },
+  webServer: { command: 'node scripts/serve-e2e.mjs', url: 'http://localhost:4174/Finance-App/', reuseExistingServer: !process.env.CI },
 });

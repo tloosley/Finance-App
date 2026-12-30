@@ -57,7 +57,7 @@ The engine is in `src/engine/`. It is pure functions with no rounding, React or 
 `.github/workflows/app.yml` runs at 21:47 UTC on weekdays. It fetches prices with `scripts/fetch-prices.mjs`, commits `public/prices.json`, then builds and deploys. There are no API keys.
 
 - Share prices come from Yahoo Finance, then Nasdaq. GBPUSD comes from Frankfurter (ECB rates), then Yahoo Finance.
-- The script checks the company name behind the ticker. It rejects missing, zero, future-dated or implausible values, and keeps the last good price. A jump of more than 35% needs a second source to agree.
+- The script checks the company name behind the ticker. It rejects missing, zero, future-dated or implausible values, and keeps the last good price. A jump of more than 35% needs a second source to agree. One close to a whole-number stock split is held back, because the share counts in the app would no longer match: to accept it, run the workflow by hand with **Accept large price moves** ticked, then update your shares.
 - To update prices now: **Actions, App, Run workflow**. In the app, any price can be typed over under **More, Prices**.
 
 ## Add a scenario

@@ -98,10 +98,10 @@ export type Purchase = v.InferOutput<typeof PurchaseSchema>;
 const SnapshotSchema = v.object({
   id: v.string(),
   date: isoDate,
-  valueGbp: num(0, 1e12),
+  valueGbp: num(0, 1e18),
   weights: v.object({ TSLA: fraction, SPCX: fraction }),
   /** Year-end values the plan projected on that day. */
-  projection: v.array(v.object({ year, valueGbp: num(0, 1e15) })),
+  projection: v.array(v.object({ year, valueGbp: num(0, 1e60) })),
   planName: v.string(),
 });
 export type Snapshot = v.InferOutput<typeof SnapshotSchema>;
@@ -120,6 +120,7 @@ const SettingsSchema = v.object({
   tax: v.object({ on: v.boolean(), allowanceGbp: num(0, 1e9), basicRate: fraction, higherRate: fraction, basicBandLeftGbp: num(0, 1e9), investShare: fraction }),
 });
 
+export const LIMITS = { lumpSums: 100, scenarios: 100, plans: 50 } as const;
 export const DATA_VERSION = 2;
 export const AppDataSchema = v.object({
   version: v.literal(DATA_VERSION),

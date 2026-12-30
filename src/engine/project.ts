@@ -27,9 +27,11 @@ export function project(input: ProjectionInputs): Projection {
   const ns = columns.map((c) => spcx.sharesBn(c.months));
   const fx = columns.map((c) => fxAt(c.months));
 
-  // Completion is today unless a later projected year-end is chosen.
-  const chosen = merger.year ? columns.findIndex((c) => c.year === merger.year) : 0;
-  const k = Math.max(0, chosen);
+  // Completion is today unless a later year-end is chosen. A year that has passed counts as today;
+  // one after the last projected year never completes here, though its terms can still be worked out.
+  const last = columns.length - 1;
+  const late = merger.year != null && merger.year > (columns[last]!.year ?? 0);
+  const k = late ? last : Math.max(0, merger.year ? columns.findIndex((c) => c.year === merger.year) : 0);
   const capT = pt[k]! * nt[k]!;
   const capS = ps[k]! * ns[k]!;
   const h = merger.terms.kind === 'fixed' ? merger.terms.spacexShare : capS / (capS + capT);
@@ -51,12 +53,12 @@ export function project(input: ProjectionInputs): Projection {
       if (i > k) qm += usd / average(mergedPrice[i - 1]!, mergedPrice[i]!);
       paidIn += paid[i]!;
     }
-    if (i === k) qm = qt * perTSLA + qs * perSPCX;
+    if (i === k && !late) qm = qt * perTSLA + qs * perSPCX;
 
     const usdT = qt * pt[i]!;
     const usdS = qs * ps[i]!;
     const totalUsd = usdT + usdS;
-    const active = i >= k;
+    const active = i >= k && !late;
     const mergedUsd = active ? qm * mergedPrice[i]! : totalUsd;
     const rate = fx[i]!;
     rows.push({
@@ -88,7 +90,7 @@ export function project(input: ProjectionInputs): Projection {
     spacexShare: h,
     perTSLA,
     perSPCX,
-    completionIndex: k,
+    completionIndex: late ? null : k,
     separateValueGbp: done.totalGbp,
     mergedValueGbp: done.merged.valueGbp,
     dayOneGbp: done.merged.valueGbp - done.totalGbp,

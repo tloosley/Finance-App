@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { undo } from '../data/store.ts';
+import { lastStep, setTyping, undo, useStore, type Step } from '../data/store.ts';
 import { number } from './format.ts';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
@@ -75,29 +75,55 @@ interface NumberProps {
   masked?: boolean;
 }
 
-/** A number box that shows problems beside it and only passes on values that are valid. */
+const NUMBER = /^-?(\d+\.?\d*|\.\d+)$/;
+const GROUPED = /^-?\d{1,3}(,\d{3})+(\.\d*)?$/;
+/** Part-way through typing something like 1,250, so not a mistake yet. */
+const GROUPING = /^-?\d{1,3}(,\d{3})*,\d{0,2}$/;
+
+/**
+ * A number box that shows problems beside it and only passes on values that are valid.
+ * If typing ends on something invalid, the value goes back to what it was before.
+ */
 export function NumberField({ label, value, onChange, min = 0, max = 1e9, prefix, suffix, scale = 1, digits = 8, whole, hint, hideLabel, compact, masked }: NumberProps) {
   const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const before = useRef(value);
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // The last value this box knows about. Anything else came from outside, such as a slider or undo.
+  const [known, setKnown] = useState(value);
+  if (Math.abs(value - known) > 1e-9 * Math.max(1, Math.abs(value))) {
+    setKnown(value);
+    setDraft(null);
+    setError(null);
+  }
+  useEffect(() => () => setTyping(false), []);
+  // Lets a form refuse to submit while this box shows a problem.
+  useEffect(() => { input.current?.setCustomValidity(error ?? ''); }, [error]);
+
   const shown = Number((value * scale).toFixed(digits));
-  const text = draft ?? (masked ? '•••••' : shown.toLocaleString('en-GB', { maximumFractionDigits: digits, useGrouping: shown >= 10_000 || shown <= -10_000 }));
+  const plain = shown.toLocaleString('en-GB', { maximumFractionDigits: digits, useGrouping: false });
+  const text = draft ?? (masked ? '•••••' : shown >= 10_000 || shown <= -10_000 ? shown.toLocaleString('en-GB', { maximumFractionDigits: digits }) : plain);
+  const unit = (x: number) => `${prefix ?? ''}${number(x, 6)}${suffix ? (suffix.length > 2 ? ` ${suffix}` : suffix) : ''}`;
   const check = (raw: string): number | string => {
-    const cleaned = raw.replace(/[,\s£$%]/g, '').replace('−', '-');
-    if (cleaned === '' || !/^-?(\d+\.?\d*|\.\d+)$/.test(cleaned)) return 'Enter a number.';
+    const typed = raw.replace(/[\s£$%]/g, '').replace('−', '-');
+    if (typed.includes(',') && !GROUPED.test(typed)) return /^-?\d+,\d+$/.test(typed) ? 'Use a full stop for decimals, as in 12.5.' : 'Enter a number.';
+    const cleaned = typed.replaceAll(',', '');
+    if (!NUMBER.test(cleaned)) return 'Enter a number.';
     const n = Number(cleaned);
     if (whole && !Number.isInteger(n)) return 'Enter a whole number.';
-    const unit = (x: number) => `${prefix ?? ''}${number(x * scale, 6)}${suffix ?? ''}`;
-    if (n < Number((min * scale).toFixed(10))) return `Must be ${unit(min)} or more.`;
-    if (n > Number((max * scale).toFixed(10))) return `Must be ${unit(max)} or less.`;
+    if (n < Number((min * scale).toFixed(10))) return masked ? 'That is too low.' : `Must be ${unit(min * scale)} or more.`;
+    if (n > Number((max * scale).toFixed(10))) return masked ? 'That is too high.' : `Must be ${unit(max * scale)} or less.`;
     return Number((n / scale).toPrecision(15));
   };
+  const pass = (n: number) => { setKnown(n); if (n !== value) onChange(n); };
   return (
-    <div className={compact ? '' : 'w-full'}>
+    <div className={compact ? '' : 'w-full min-w-0'}>
       <label htmlFor={id} className={hideLabel ? 'sr-only' : 'mb-1 block text-sm font-medium'}>{label}</label>
       <div className={cx('flex min-h-11 items-center rounded-lg border bg-surface px-3 focus-within:outline-3 focus-within:outline-accent', error ? 'border-bad' : 'border-control', compact && 'w-28')}>
         {prefix && <span className="text-muted" aria-hidden="true">{prefix}</span>}
         <input
+          ref={input}
           id={id}
           type="text"
           inputMode={min < 0 ? 'text' : whole ? 'numeric' : 'decimal'}
@@ -106,19 +132,33 @@ export function NumberField({ label, value, onChange, min = 0, max = 1e9, prefix
           value={text}
           aria-invalid={error !== null}
           aria-describedby={error ? `${id}-e` : hint ? `${id}-h` : undefined}
-          onFocus={(e) => { if (masked) setDraft(''); else { const el = e.currentTarget; requestAnimationFrame(() => el.select()); } }}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            const r = check(e.target.value);
-            setError(typeof r === 'string' ? r : null);
-            if (typeof r === 'number') onChange(r);
+          onFocus={(e) => {
+            before.current = value;
+            setTyping(true);
+            if (draft === null) setDraft(masked ? '' : plain);
+            const el = e.currentTarget;
+            requestAnimationFrame(() => el.select());
           }}
-          onBlur={() => { if (!error || draft === '') { setDraft(null); setError(null); } }}
-          onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+          onChange={(e) => {
+            const raw = e.target.value;
+            setDraft(raw);
+            const r = check(raw);
+            if (typeof r === 'number') { setError(null); pass(r); } else {
+              setError(GROUPING.test(raw.trim()) ? null : r);
+              pass(before.current);
+            }
+          }}
+          onBlur={() => {
+            setTyping(false);
+            if (draft === null) return;
+            const r = check(draft);
+            if (typeof r === 'number' || draft.trim() === '') { setDraft(null); setError(null); } else setError(r);
+          }}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.currentTarget.form) e.currentTarget.blur(); }}
         />
         {suffix && <span className="shrink-0 text-muted" aria-hidden="true">{suffix}</span>}
       </div>
-      {error && <p id={`${id}-e`} role="alert" className="mt-1 text-sm text-bad">{error} Using {prefix}{number(shown, 6)}{suffix} for now.</p>}
+      {error && <p id={`${id}-e`} role="alert" className="mt-1 text-sm text-bad">{error} Using {masked ? 'your last value' : unit(shown)} for now.</p>}
       {!error && hint && <p id={`${id}-h`} className="mt-1 text-sm text-muted">{hint}</p>}
     </div>
   );
@@ -126,21 +166,36 @@ export function NumberField({ label, value, onChange, min = 0, max = 1e9, prefix
 
 /** A slider with an exact box beside it. */
 export function SliderField(p: NumberProps & { min: number; max: number; step: number; sliderMin?: number; sliderMax?: number; ends?: [string, string] }) {
-  const top = Math.max(p.sliderMax ?? p.max, p.value);
-  const low = Math.min(p.sliderMin ?? p.min, p.value);
+  // Stretches to fit a value typed beyond its usual range, and stays stretched so that you can drag back.
+  const [range, setRange] = useState({ low: Math.min(p.sliderMin ?? p.min, p.value), top: Math.max(p.sliderMax ?? p.max, p.value) });
+  if (p.value < range.low || p.value > range.top) setRange({ low: Math.min(range.low, p.value), top: Math.max(range.top, p.value) });
+  const start = useRef(p.value);
+  const { low, top } = range;
   const fill = ((p.value - low) / (top - low)) * 100;
   return (
     <div>
-      <div className="flex items-start justify-between gap-3">
-        <span className="pt-2.5 font-medium" aria-hidden="true">{p.label}</span>
+      <div className="flex flex-wrap items-start justify-between gap-x-3">
+        <span className="min-w-0 pt-2.5 font-medium" aria-hidden="true">{p.label}</span>
         <NumberField {...p} hideLabel compact />
       </div>
-      <input type="range" className="range block" aria-label={`${p.label} slider`} min={low} max={top} step={p.step} value={p.value}
-        aria-valuetext={`${p.prefix ?? ''}${number(p.value * (p.scale ?? 1), 2)}${p.suffix ?? ''}`}
-        style={{ '--fill': `${fill}%` } as CSSProperties} onChange={(e) => p.onChange(Number(e.target.value))} />
-      {p.ends && <div className="-mt-2 flex justify-between text-sm text-muted" aria-hidden="true"><span>{p.ends[0]}</span><span>{p.ends[1]}</span></div>}
+      {p.masked ? <p className="mt-1 text-sm text-muted">The slider is hidden with your balances.</p> : (
+        <input type="range" className="range block" aria-label={`${p.label} slider`} min={low} max={top} step={p.step} value={p.value}
+          aria-valuetext={`${p.prefix ?? ''}${number(p.value * (p.scale ?? 1), 2)}${p.suffix ?? ''}`}
+          // A touch that turns into scrolling the page must not leave the slider moved.
+          onPointerDown={() => { start.current = p.value; }} onPointerCancel={() => { if (start.current !== p.value) p.onChange(start.current); }}
+          style={{ '--fill': `${fill}%` } as CSSProperties} onChange={(e) => p.onChange(Number(e.target.value))} />
+      )}
+      {p.ends && !p.masked && <div className="-mt-2 flex justify-between gap-3 text-sm text-muted" aria-hidden="true"><span>{p.ends[0]}</span><span className="text-right">{p.ends[1]}</span></div>}
     </div>
   );
+}
+
+/** A name that must not be empty. It can be cleared while typing, and is only saved once it has something in it. */
+export function NameField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  const [known, setKnown] = useState(value);
+  if (value !== known) { setKnown(value); if (value !== draft.trim()) setDraft(value); }
+  return <TextField label={label} value={draft} onChange={(x) => { setDraft(x); if (x.trim()) onChange(x.trim()); }} hint={draft.trim() ? undefined : `Enter a name. Still called ${value}.`} />;
 }
 
 export function SelectField<T extends string>({ label, value, onChange, options, hideLabel, hint }: { label: string; value: T; onChange: (v: T) => void; options: { value: T; label: string; group?: string }[]; hideLabel?: boolean; hint?: string }) {
@@ -190,7 +245,7 @@ export function Segmented<T extends string>({ label, value, onChange, options }:
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">{label}</legend>
-      <div className="flex rounded-lg bg-sunken p-1">
+      <div className="flex flex-wrap rounded-lg bg-sunken p-1">
         {options.map((o) => (
           <label key={o.value} className={cx('relative flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-md px-2 text-center has-focus-visible:outline-3 has-focus-visible:outline-accent', o.value === value ? 'bg-surface font-semibold shadow-[0_0_0_1px_var(--control)]' : 'text-muted')}>
             <input type="radio" name={name} className="absolute inset-0 opacity-0" checked={o.value === value} onChange={() => onChange(o.value)} />
@@ -236,21 +291,24 @@ export const LinkRow = ({ href, title, detail }: { href: string; title: string; 
 );
 
 /* Short messages, with an undo for anything that removed something. */
-type Toast = { text: string; undo?: boolean };
+type Toast = { text: string; step?: Step };
 let show: (t: Toast) => void = () => {};
-export const toast = (text: string, canUndo = false) => show({ text, undo: canUndo });
+/** With `canUndo`, offers to undo the change just made. Call it after making the change. */
+export const toast = (text: string, canUndo = false) => show({ text, step: canUndo ? lastStep() : undefined });
 
 export function Toasts() {
   const [t, setT] = useState<Toast | null>(null);
+  // Once something newer has changed, undo would hit that instead, so the message goes.
+  const newest = useStore((s) => s.past.at(-1));
+  const current = t && (!t.step || t.step === newest) ? t : null;
   useEffect(() => { show = setT; return () => { show = () => {}; }; }, []);
-  useEffect(() => { if (!t) return; const timer = setTimeout(() => setT(null), t.undo ? 8000 : 4000); return () => clearTimeout(timer); }, [t]);
+  useEffect(() => { if (!t) return; const timer = setTimeout(() => setT(null), t.step ? 8000 : 4000); return () => clearTimeout(timer); }, [t]);
   return (
     <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-4">
-      {t && (
+      {current && (
         <div className="pointer-events-auto flex max-w-md items-center gap-2 rounded-lg bg-ink py-1 pr-1 pl-4 text-bg">
-          <span className="py-2">{t.text}</span>
-          {t.undo && <button type="button" className="min-h-11 px-3 font-semibold underline" onClick={() => { undo(); setT(null); }}>Undo</button>}
-          {!t.undo && <span className="pr-3" />}
+          <span className="min-w-0 py-2">{current.text}</span>
+          {current.step ? <button type="button" className="min-h-11 px-3 font-semibold underline" onClick={() => { undo(); setT(null); }}>Undo</button> : <span className="pr-3" />}
         </div>
       )}
     </div>

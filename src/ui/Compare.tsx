@@ -5,8 +5,8 @@ import { findScenario, isSelectable } from '../data/select.ts';
 import { update } from '../data/store.ts';
 import { activeExtras, Basis, Page, termsName } from './common.tsx';
 import { DataTable, LineChart, type Series } from './Chart.tsx';
-import { percent, signedPercent } from './format.ts';
-import { newId, runPlan, setFocusYear, useData, useFocusYear, useMoney, useToday } from './hooks.ts';
+import { gainPercent, percent } from './format.ts';
+import { newId, runPlan, setFocusYear, uniqueName, useData, useFocusYear, useMoney, useToday } from './hooks.ts';
 import { Button, cx, LinkRow, Note, Panel, Segmented, Sheet, TextField, toast } from './kit.tsx';
 
 const COLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)', 'var(--s6)'];
@@ -89,7 +89,7 @@ export function Compare() {
       </Panel>
       <Panel title={`Ranked at the end of ${year}`}>
         <DataTable caption={`Scenarios ranked by value at the end of ${year}`} head={['Scenario', 'Value', 'Gain']}
-          rows={ranked.map((r, i) => [`${i + 1}. ${r.name}${views === 'both' ? (r.view === 'merged' ? ' (merged)' : ' (two stocks)') : ''}`, m.full(r.value), signedPercent((r.value - r.row.paidInGbp) / r.row.paidInGbp, 0)])} />
+          rows={ranked.map((r, i) => [`${i + 1}. ${r.name}${views === 'both' ? (r.view === 'merged' ? ' (merged)' : ' (two stocks)') : ''}`, m.full(r.value), gainPercent(r.value - r.row.paidInGbp, r.row.paidInGbp)])} />
       </Panel>
       <Basis scenarios="Each scenario, for both stocks" view={views === 'separate' ? 'separate' : 'merged'} />
       <Panel title="Analysis">
@@ -114,17 +114,24 @@ export function Plans() {
   const m = useMoney();
   const [year] = useFocusYear();
   const [naming, setNaming] = useState<string | null>(null);
-  const [off, setOff] = useState<string[]>([]);
   const list = [{ id: 'current', name: 'Current plan', plan: d.plan }, ...d.savedPlans];
-  const picked = list.filter((p) => !off.includes(p.id)).slice(0, COLORS.length);
-  const runs = useMemo(() => picked.map((p) => runPlan(d, today, p.plan).shown), [d, today, off]); // eslint-disable-line react-hooks/exhaustive-deps -- picked is derived from these
-  const color = (id: string) => COLORS[list.findIndex((p) => p.id === id) % COLORS.length]!;
+  // Each slot is a colour, as on Compare. Six lines at most.
+  const [slots, setSlots] = useState<(string | null)[]>(() => COLORS.map((_, i) => list[i]?.id ?? null));
+  const picked = slots.flatMap((id) => list.find((p) => p.id === id) ?? []);
+  const place = (now: (string | null)[], id: string) => {
+    const free = now.findIndex((s) => s === null || !list.some((p) => p.id === s));
+    return free < 0 ? now : now.map((s, i) => (i === free ? id : s));
+  };
+  const runs = useMemo(() => picked.map((p) => runPlan(d, today, p.plan).shown), [d, today, slots]); // eslint-disable-line react-hooks/exhaustive-deps -- picked is derived from these
+  const color = (id: string) => COLORS[slots.indexOf(id)]!;
   const first = runs[0];
   const describe = (p: Plan) => `${findScenario(d, p.scenarioTSLA).name} for TSLA, ${findScenario(d, p.scenarioSPCX).name} for SPCX`;
   const save = () => {
     const name = naming?.trim();
     if (!name) return;
-    update((x) => ({ ...x, savedPlans: [...x.savedPlans, { id: newId(), name, plan: structuredClone(x.plan) }] }), 'Save plan');
+    const id = newId();
+    update((x) => ({ ...x, savedPlans: [...x.savedPlans, { id, name: uniqueName(name, x.savedPlans.map((p) => p.name)), plan: structuredClone(x.plan) }] }), 'Save plan');
+    setSlots((now) => place(now, id));
     setNaming(null);
     toast('Plan saved');
   };
@@ -151,16 +158,17 @@ export function Plans() {
         </Panel>
       )}
       <Panel title="Your plans">
+        {list.length > COLORS.length && <Note>Tick up to {COLORS.length} to compare.</Note>}
         <ul className="divide-y divide-line">
           {list.map((p) => (
             <li key={p.id} className="py-3">
               <div className="flex items-center gap-3">
-                <input type="checkbox" id={`plan-${p.id}`} className="size-6 accent-(--accent)" checked={!off.includes(p.id)} onChange={() => setOff((o) => (o.includes(p.id) ? o.filter((x) => x !== p.id) : [...o, p.id]))} />
-                <label htmlFor={`plan-${p.id}`} className="flex min-h-11 flex-1 items-center font-medium">{p.name}</label>
+                <input type="checkbox" id={`plan-${p.id}`} className="size-6 accent-(--accent)" checked={slots.includes(p.id)} disabled={!slots.includes(p.id) && picked.length >= COLORS.length} onChange={() => setSlots((now) => (now.includes(p.id) ? now.map((s) => (s === p.id ? null : s)) : place(now, p.id)))} />
+                <label htmlFor={`plan-${p.id}`} className="flex min-h-11 min-w-0 flex-1 items-center font-medium wrap-anywhere">{p.name}</label>
               </div>
-              <p className="pl-9 text-sm text-muted">{m.full(p.plan.monthlyGbp)} a month, {percent(p.plan.splitSpacex, 0)} to SpaceX. {describe(p.plan)}.{p.plan.view === 'merged' ? ` Merged, using ${termsName(d, p.plan)}.` : ''}{activeExtras({ ...d, settings: { ...d.settings, inflation: { ...d.settings.inflation, on: false }, futureFx: { ...d.settings.futureFx, on: false } } }, p.plan).map((x) => ` With ${x}.`)}</p>
+              <p className="pl-9 text-sm text-muted">{m.full(p.plan.monthlyGbp)} a month, {percent(p.plan.splitSpacex, 0)} to SpaceX. {describe(p.plan)}.{p.plan.view === 'merged' ? ` Merged, using ${termsName(d, p.plan)}.` : ''}{activeExtras({ ...d, settings: { ...d.settings, inflation: { ...d.settings.inflation, on: false }, futureFx: { ...d.settings.futureFx, on: false } } }, today, p.plan).map((x) => ` With ${x}.`)}</p>
               {p.id !== 'current' && (
-                <div className="flex gap-2 pl-6">
+                <div className="flex flex-wrap gap-x-2 pl-6">
                   <Button kind="quiet" onClick={() => { update((x) => ({ ...x, plan: structuredClone(p.plan) }), 'Use plan'); toast(`Now using ${p.name}`, true); }}>Use</Button>
                   <Button kind="quiet" onClick={() => { update((x) => ({ ...x, savedPlans: x.savedPlans.map((s) => (s.id === p.id ? { ...s, plan: structuredClone(x.plan) } : s)) }), 'Update plan'); toast(`${p.name} now matches your current plan`, true); }}>Update</Button>
                   <Button kind="quiet" onClick={() => { update((x) => ({ ...x, savedPlans: x.savedPlans.filter((s) => s.id !== p.id) }), 'Delete plan'); toast(`${p.name} deleted`, true); }}>Delete</Button>

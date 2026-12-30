@@ -67,9 +67,10 @@ export function useMoney() {
 }
 
 const onHash = (l: () => void) => { window.addEventListener('hashchange', l); return () => window.removeEventListener('hashchange', l); };
+const decode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 export function useRoute(): string[] {
   const hash = useSyncExternalStore(onHash, () => window.location.hash);
-  return useMemo(() => hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent), [hash]);
+  return useMemo(() => hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decode), [hash]);
 }
 export const go = (path: string) => { window.location.hash = `#/${path}`; };
 
@@ -81,6 +82,12 @@ export function useDark(): boolean {
     () => window.matchMedia(query).matches,
   );
   return theme === 'dark' || (theme === 'system' && system);
+}
+
+/** "Name", or "Name 2" and so on when that is taken. */
+export function uniqueName(name: string, taken: string[]): string {
+  if (!taken.includes(name)) return name;
+  for (let n = 2; ; n++) { const next = `${name.slice(0, 56)} ${n}`; if (!taken.includes(next)) return next; }
 }
 
 export const newId = (): string => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;

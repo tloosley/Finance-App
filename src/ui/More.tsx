@@ -4,14 +4,14 @@ import { applyQuotes, daysBetween, fetchFeed, fetchFx, PRICE_KEYS, STALE_DAYS, t
 import { demoData } from '../data/defaults.ts';
 import { makeBackup } from '../data/importExport.ts';
 import { heldShares, sharesIn, timelineOf } from '../data/select.ts';
-import type { Account } from '../data/schema.ts';
-import { DAMAGED_KEY, flush, getState, update } from '../data/store.ts';
+import { LIMITS, type Account } from '../data/schema.ts';
+import { flush, getState, unlock, unreadable, update } from '../data/store.ts';
 import { DISCLAIMER, MoneyControls, Page, termsName } from './common.tsx';
 import { date, month, number, percent, price } from './format.ts';
 import { setPlan, setSettings, useData, useMoney, useRun, useToday } from './hooks.ts';
 import { InstallSteps, isInstalled } from './FirstRun.tsx';
 import { ImportBox } from './Import.tsx';
-import { Button, Detail, download, LinkRow, Note, NumberField, Panel, Segmented, SelectField, Sheet, SliderField, TextField, toast, Toggle } from './kit.tsx';
+import { Button, Detail, download, LinkRow, NameField, Note, NumberField, Panel, Segmented, SelectField, Sheet, SliderField, TextField, toast, Toggle } from './kit.tsx';
 
 declare const __BUILD__: string;
 export const BACK: [string, string] = ['#/more', 'More'];
@@ -105,7 +105,7 @@ export function Contributions() {
           {p.lumpSums.map((l, i) => {
             const used = d.settings.mode === 'spreadsheet' ? l.month > `2026-${String(12 - d.settings.monthsRemaining).padStart(2, '0')}` : l.month >= next;
             return (
-              <li key={i} className="flex items-center justify-between gap-3 py-1">
+              <li key={i} className="flex flex-wrap items-center justify-between gap-x-3 py-1">
                 <span>{m.full(l.amountGbp)} in {month(l.month)}{!used && <span className="block text-sm text-muted">Already passed, so not counted</span>}</span>
                 <Button kind="quiet" aria-label={`Remove ${month(l.month)} lump sum`} onClick={() => { setPlan({ lumpSums: p.lumpSums.filter((_, j) => j !== i) }, 'Remove lump sum'); toast('Lump sum removed', true); }}>Remove</Button>
               </li>
@@ -113,7 +113,7 @@ export function Contributions() {
           })}
         </ul>
         {p.lumpSums.length === 0 && <p className="mb-3 text-muted">None yet. Each one is split between the stocks like a monthly payment.</p>}
-        <Button className="mt-2" onClick={() => setAdding(true)}>Add lump sum</Button>
+        {p.lumpSums.length >= LIMITS.lumpSums ? <Note>That is the most you can add. Remove one to add another.</Note> : <Button className="mt-2" onClick={() => setAdding(true)}>Add lump sum</Button>}
       </Panel>
       <Panel title="What you will pay in">
         <dl>{nominal.rows.slice(1).map((r) => <Detail key={r.column.year} label={String(r.column.year)}>{m.full(r.contributedGbp)}</Detail>)}</dl>
@@ -188,7 +188,7 @@ export function MergerTerms() {
         <div className="grid grid-cols-1 gap-4">
           <Segmented label="Deal terms" value={d.plan.terms} onChange={(terms) => setPlan({ terms }, 'Merger terms')} options={[{ value: 'market', label: 'Market ratio' }, { value: 'fixed', label: 'Set deal' }, { value: 'custom', label: 'Custom' }]} />
           <p className="text-sm text-muted">In use: {termsName(d)}.</p>
-          <TextField label="Name of the set deal" value={d.merger.fixedName} onChange={(fixedName) => fixedName.trim() && update((x) => ({ ...x, merger: { ...x.merger, fixedName } }), 'Deal name', 'mn')} />
+          <NameField label="Name of the set deal" value={d.merger.fixedName} onChange={(fixedName) => update((x) => ({ ...x, merger: { ...x.merger, fixedName } }), 'Deal name', 'mn')} />
           <NumberField label="Set deal: SpaceX holders get" suffix="%" scale={100} digits={4} min={0.01} max={0.99} value={d.merger.fixedShare} onChange={(fixedShare) => update((x) => ({ ...x, merger: { ...x.merger, fixedShare } }), 'Deal share', 'ms')} />
           <NumberField label="Merged company shares" suffix="bn" min={1e-6} max={1e4} value={d.merger.mergedSharesBn} onChange={(mergedSharesBn) => update((x) => ({ ...x, merger: { ...x.merger, mergedSharesBn } }), 'Merged shares', 'mm')} hint="Only sets the scale of the merged share price, not your value" />
           <a href="#/compare/merger" className="inline-flex min-h-11 items-center font-medium text-accent">Open the merger explorer</a>
@@ -228,7 +228,7 @@ export function Options() {
         <Toggle label="Use a future GBPUSD rate" hint="Off keeps today's rate for every year" on={s.futureFx.on} onChange={(on) => setSettings({ futureFx: { ...s.futureFx, on } }, 'Future exchange rate')} />
         <div className="grid grid-cols-2 gap-3">
           <NumberField label="Future rate" min={0.1} max={10} digits={5} value={s.futureFx.rate} onChange={(rate) => setSettings({ futureFx: { ...s.futureFx, rate } }, 'Future exchange rate', 'ffx')} />
-          <SelectField label="Reached by end of" value={fxYears.includes(String(s.futureFx.byYear)) ? String(s.futureFx.byYear) : fxYears[0]!} options={fxYears.map((y) => ({ value: y, label: y }))} onChange={(y) => setSettings({ futureFx: { ...s.futureFx, byYear: Number(y) } }, 'Future exchange rate')} />
+          <SelectField label="Reached by end of" value={String(s.futureFx.byYear)} options={(fxYears.includes(String(s.futureFx.byYear)) ? fxYears : [String(s.futureFx.byYear), ...fxYears].sort()).map((y) => ({ value: y, label: y }))} onChange={(y) => setSettings({ futureFx: { ...s.futureFx, byYear: Number(y) } }, 'Future exchange rate')} />
         </div>
         <p className="mt-2 text-sm text-muted">A higher rate means a stronger pound, so US shares are worth fewer pounds.</p>
       </Panel>
@@ -275,7 +275,7 @@ export function Backup() {
   const today = useToday();
   const [last, setLast] = useState(() => stored(BACKED_UP));
   const [erasing, setErasing] = useState(false);
-  const damaged = stored(DAMAGED_KEY);
+  const damaged = unreadable();
   const done = () => { try { localStorage.setItem(BACKED_UP, today); } catch { /* only a reminder */ } setLast(today); };
   return (
     <Page title="Backup and import" back={BACK}>
@@ -304,7 +304,7 @@ export function Backup() {
         <Sheet title="Reset everything?" onClose={() => setErasing(false)}>
           <p className="mb-5">You can undo this until you close the app. After that, only a backup can bring it back.</p>
           <div className="grid grid-cols-1 gap-2">
-            <Button kind="danger" onClick={() => { update((x) => ({ ...demoData(), settings: { ...demoData().settings, theme: x.settings.theme }, prices: x.prices, ready: true }), 'Reset everything'); flush(); setErasing(false); toast('Reset to the demo', true); }}>Reset everything</Button>
+            <Button kind="danger" onClick={() => { unlock(); update((x) => ({ ...demoData(), settings: { ...demoData().settings, theme: x.settings.theme }, prices: x.prices, ready: true }), 'Reset everything'); flush(); setErasing(false); toast('Reset to the demo', true); }}>Reset everything</Button>
             <Button onClick={() => setErasing(false)}>Keep my data</Button>
           </div>
         </Sheet>

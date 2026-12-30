@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { firstYear, spacexWorking, teslaWorking, currentSharesBn, type AnchorWorking, type DriverScenario, type FairValueScenario, type GrowthScenario, type Scenario } from '../engine/index.ts';
 import { BUILTIN_SCENARIOS } from '../data/builtin.ts';
+import { same } from '../data/equal.ts';
 import { repair } from '../data/migrate.ts';
-import { isSelectable, timelineOf } from '../data/select.ts';
-import { update } from '../data/store.ts';
+import { LIMITS } from '../data/schema.ts';
+import { findScenario, isSelectable, timelineOf } from '../data/select.ts';
+import { getState, update } from '../data/store.ts';
 import { DISCLAIMER, originName, Page } from './common.tsx';
 import { number, percent, price, trillions } from './format.ts';
-import { go, newId, setPlan, useData, useToday } from './hooks.ts';
-import { Button, Detail, LinkRow, Note, NumberField, Panel, Segmented, Sheet, TextField, toast } from './kit.tsx';
+import { go, newId, setPlan, uniqueName, useData, useToday } from './hooks.ts';
+import { Button, Detail, LinkRow, NameField, Note, NumberField, Panel, Segmented, Sheet, TextField, toast } from './kit.tsx';
 
 const YEAR = { min: 2020, max: 2100, whole: true } as const;
 
@@ -22,7 +24,7 @@ export function Scenarios() {
   const kind = (s: Scenario) => (s.kind === 'drivers' ? 'Built from revenue, margin and P/E' : s.kind === 'fairValue' ? 'Built from company values' : 'Steady growth');
   const groups = (['builtin', 'imported', 'user'] as const).map((o) => d.scenarios.filter((s) => s.origin === o)).filter((g) => g.length);
   return (
-    <Page title="Scenarios" action={<Button onClick={() => setCreating(true)}>New scenario</Button>}>
+    <Page title="Scenarios" action={<Button disabled={d.scenarios.length >= LIMITS.scenarios} onClick={() => setCreating(true)}>New scenario</Button>}>
       {groups.map((g) => (
         <Panel key={g[0]!.origin} title={originName(g[0]!)}>
           <ul className="divide-y divide-line">
@@ -36,7 +38,7 @@ export function Scenarios() {
 }
 
 function addScenario(s: Scenario, label: string) {
-  update((x) => ({ ...x, scenarios: [...x.scenarios, s] }), label);
+  update((x) => ({ ...x, scenarios: [...x.scenarios, { ...s, name: uniqueName(s.name, x.scenarios.map((y) => y.name)) }] }), label);
   go(`scenarios/${encodeURIComponent(s.id)}`);
 }
 
@@ -67,12 +69,28 @@ function NewScenario({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function ScenarioEditor({ id }: { id: string }) {
+/** Removes a scenario, and says what any plan that used it will use instead. */
+function deleteScenario(s: Scenario) {
+  const before = getState().data;
+  const uses = (p: { scenarioTSLA: string; scenarioSPCX: string }) => p.scenarioTSLA === s.id || p.scenarioSPCX === s.id;
+  const plans = before.savedPlans.filter((p) => uses(p.plan)).length;
+  update((x) => repair({ ...x, scenarios: x.scenarios.filter((y) => y.id !== s.id) }), 'Delete scenario');
+  const now = getState().data;
+  const instead = findScenario(now, before.plan.scenarioTSLA === s.id ? now.plan.scenarioTSLA : now.plan.scenarioSPCX).name;
+  const fallback = findScenario(now, '').name;
+  const affected = [uses(before.plan) && 'your plan', plans > 0 && `${plans} saved plan${plans > 1 ? 's' : ''}`].filter(Boolean).join(' and ');
+  toast(`${s.name} deleted.${affected ? ` ${uses(before.plan) ? instead : fallback} replaces it in ${affected}.` : ''}`, true);
+}
+
+export function ScenarioEditor({ id, year }: { id: string; year?: number }) {
   const d = useData();
   const s = d.scenarios.find((x) => x.id === id);
+  // Undoing the step that made this scenario takes it away, so go back to the list.
+  const existed = useRef(false);
+  useEffect(() => { if (s) existed.current = true; else if (existed.current) go('scenarios'); }, [s]);
   if (!s) return <Page title="Scenario not found" back={['#/scenarios', 'Scenarios']}><Panel><Note>It may have been deleted.</Note></Panel></Page>;
   const original = s.origin === 'builtin' ? BUILTIN_SCENARIOS.find((x) => x.id === id) : d.originals.find((x) => x.id === id);
-  const changed = original && JSON.stringify(original) !== JSON.stringify(s);
+  const changed = original && !same(original, s);
   const edit = (next: Scenario, key: string) => update((x) => ({ ...x, scenarios: x.scenarios.map((y) => (y.id === id ? next : y)) }), 'Scenario change', `${id}-${key}`);
   return (
     <Page title={s.name} back={['#/scenarios', 'Scenarios']}>
@@ -80,15 +98,15 @@ export function ScenarioEditor({ id }: { id: string }) {
         {s.description && <p className="mb-3">{s.description}.</p>}
         {!isSelectable(s) && <Note kind="warn">For reference only. A company value below zero cannot be used as a share price.</Note>}
         <p className="mb-3 text-sm text-muted">{originName(s)}{changed ? ', with your changes' : ''}. {isSelectable(s) ? 'Changes apply everywhere straight away.' : ''}</p>
-        {s.origin === 'user' && <TextField label="Name" value={s.name} onChange={(name) => name.trim() && edit({ ...s, name }, 'name')} />}
+        {s.origin === 'user' && <NameField label="Name" value={s.name} onChange={(name) => edit({ ...s, name }, 'name')} />}
         <div className="mt-3 flex flex-wrap gap-2">
           {isSelectable(s) && <Button kind="main" onClick={() => { setPlan({ scenarioTSLA: id, scenarioSPCX: id }, 'Scenario'); toast(`Using ${s.name} for both stocks`, true); }}>Use for both stocks</Button>}
-          {isSelectable(s) && <Button onClick={() => { addScenario({ ...structuredClone(s), id: `user-${newId()}`, origin: 'user', name: `${s.name.slice(0, 54)} copy` } as Scenario, 'Duplicate'); toast('Copy created', true); }}>Duplicate</Button>}
+          {isSelectable(s) && <Button disabled={d.scenarios.length >= LIMITS.scenarios} onClick={() => { addScenario({ ...structuredClone(s), id: `user-${newId()}`, origin: 'user', name: `${s.name.slice(0, 54)} copy` } as Scenario, 'Duplicate'); toast('Copy created', true); }}>Duplicate</Button>}
           {changed && <Button onClick={() => { edit(structuredClone(original), 'reset'); toast('Reset to original', true); }}>Reset to original</Button>}
-          {s.origin === 'user' && <Button kind="danger" onClick={() => { go('scenarios'); update((x) => repair({ ...x, scenarios: x.scenarios.filter((y) => y.id !== id) }), 'Delete scenario'); toast(`${s.name} deleted`, true); }}>Delete</Button>}
+          {s.origin === 'user' && <Button kind="danger" onClick={() => { go('scenarios'); deleteScenario(s); }}>Delete</Button>}
         </div>
       </Panel>
-      {s.kind === 'drivers' ? <Drivers s={s} edit={edit} /> : s.kind === 'fairValue' ? <FairValue s={s} edit={edit} /> : <Growth s={s} edit={edit} />}
+      {s.kind === 'drivers' ? <Drivers s={s} edit={edit} year={year} /> : s.kind === 'fairValue' ? <FairValue s={s} edit={edit} /> : <Growth s={s} edit={edit} />}
       <p className="px-4 text-sm text-muted sm:px-0">{DISCLAIMER}</p>
     </Page>
   );
@@ -145,7 +163,7 @@ function FairValue({ s, edit }: { s: FairValueScenario; edit: Edit }) {
   );
 }
 
-function Working({ w, company }: { w: AnchorWorking; company: string }) {
+export function Working({ w, company }: { w: AnchorWorking; company: string }) {
   return (
     <div className="rounded-lg bg-sunken p-3">
       <h3 className="mb-1 font-semibold">How {w.year} reaches {price(w.price)}</h3>
@@ -160,10 +178,10 @@ function Working({ w, company }: { w: AnchorWorking; company: string }) {
   );
 }
 
-function Drivers({ s, edit }: { s: DriverScenario; edit: Edit }) {
+function Drivers({ s, edit, year: wanted }: { s: DriverScenario; edit: Edit; year?: number }) {
   const d = useData();
   const today = useToday();
-  const [at, setAt] = useState(0);
+  const [at, setAt] = useState(() => Math.max(0, s.anchorYears.indexOf(wanted ?? 0)));
   const i = Math.min(at, s.anchorYears.length - 1);
   const year = s.anchorYears[i]!;
   const tesla = teslaWorking(s, d.company);
@@ -184,7 +202,7 @@ function Drivers({ s, edit }: { s: DriverScenario; edit: Edit }) {
         <div className="px-4 sm:px-0"><Note kind="warn">Award tranches do not match the market cap {clash.map((c) => `in ${c.year} (you have ${number(c.tranches)}, the market cap implies ${c.impliedTranches})`).join(', ')}.</Note></div>
       )}
       <Panel title={`Tesla at the end of ${year}`}>
-        <div className="grid grid-cols-1 gap-4">
+        <div key={i} className="grid grid-cols-1 gap-4">
           <NumberField label="Forward revenue" prefix="$" suffix="bn" min={small} max={1e6} value={s.tesla.revenueBn[i]!} onChange={(v) => T('revenueBn', v)} hint={note('tesla.revenueBn')} />
           <NumberField label="Net margin" suffix="%" scale={100} min={small} max={1} digits={4} value={s.tesla.netMargin[i]!} onChange={(v) => T('netMargin', v)} hint={note('tesla.netMargin')} />
           <NumberField label="Forward P/E" suffix="x" min={small} max={10_000} value={s.tesla.forwardPE[i]!} onChange={(v) => T('forwardPE', v)} hint={note('tesla.forwardPE')} />
@@ -193,7 +211,7 @@ function Drivers({ s, edit }: { s: DriverScenario; edit: Edit }) {
         </div>
       </Panel>
       <Panel title={`SpaceX at the end of ${year}`}>
-        <div className="grid grid-cols-1 gap-4">
+        <div key={i} className="grid grid-cols-1 gap-4">
           <NumberField label="Forward revenue" prefix="$" suffix="bn" min={small} max={1e6} value={s.spacex.revenueBn[i]!} onChange={(v) => S('revenueBn', v)} hint={note('spacex.revenueBn')} />
           <NumberField label="Net margin" suffix="%" scale={100} min={small} max={1} digits={4} value={s.spacex.netMargin[i]!} onChange={(v) => S('netMargin', v)} hint={note('spacex.netMargin')} />
           <NumberField label="Forward P/E" suffix="x" min={small} max={10_000} value={s.spacex.forwardPE[i]!} onChange={(v) => S('forwardPE', v)} hint={note('spacex.forwardPE')} />

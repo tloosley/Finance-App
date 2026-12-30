@@ -41,7 +41,7 @@ export function parseNasdaq(body, key) {
 export const parseFrankfurter = (body) => ({ value: body?.rates?.USD, date: body?.date });
 
 /** Returns a reason to reject a quote, or null. `second` is another source, used to confirm a big move. */
-export function reject(key, quote, last, today, second) {
+export function reject(key, quote, last, today, second, acceptLarge = false) {
   const r = RULES[key];
   if (typeof quote?.value !== 'number' || !Number.isFinite(quote.value) || quote.value <= 0) return 'missing or zero';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(quote.date ?? '')) return 'no date';
@@ -49,6 +49,11 @@ export function reject(key, quote, last, today, second) {
   if (quote.value < r.min || quote.value > r.max) return `${quote.value} is outside ${r.min} to ${r.max}`;
   if (last && quote.date < last.date) return `older than the saved price (${quote.date})`;
   if (last && Math.abs(quote.value / last.value - 1) > r.jump) {
+    if (acceptLarge) return null;
+    // Both sources agree after a stock split, but share counts in the app would still be the old ones.
+    const ratio = key === 'GBPUSD' ? 0 : Math.max(quote.value / last.value, last.value / quote.value);
+    const whole = Array.from({ length: 49 }, (_, i) => i + 2).find((n) => Math.abs(ratio / n - 1) < 0.04);
+    if (whole) return `${quote.value} looks like a ${whole}-for-1 stock split from ${last.value}. If it is real, run the workflow by hand with "Accept large price moves", and update your shares in the app`;
     const agrees = second && Math.abs(quote.value / second.value - 1) < 0.02;
     if (!agrees) return `moved more than ${r.jump * 100}% from ${last.value} and no second source confirms it`;
   }
@@ -79,7 +84,7 @@ async function main() {
       try { got.push({ name, ...(await load()) }); } catch (e) { say('warning', key, `${name} ${e.message}`); }
     }
     const good = got.find((q, i) => {
-      const why = reject(key, q, saved[key], today, got.find((_, j) => j !== i));
+      const why = reject(key, q, saved[key], today, got.find((_, j) => j !== i), process.env.ACCEPT_LARGE_MOVES === 'true');
       if (why) say('warning', key, `${q.name} rejected: ${why}`);
       return !why;
     });

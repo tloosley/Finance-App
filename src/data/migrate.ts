@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { BUILTIN_SCENARIOS } from './builtin.ts';
 import { TAX_DEFAULTS } from './defaults.ts';
 import { AppDataSchema, DATA_VERSION, problem, type AppData } from './schema.ts';
 
@@ -38,8 +39,10 @@ export function loadData(raw: unknown): Loaded {
   return { ok: true, data: repair(parsed.output) };
 }
 
-/** Points any plan at a scenario that still exists and can be selected. */
-export function repair(d: AppData): AppData {
+/** Points any plan at a scenario that still exists and can be selected, putting the built-in ones back if none can. */
+export function repair(given: AppData): AppData {
+  const selectable = given.scenarios.some((s) => !(s.kind === 'fairValue' && s.referenceOnly));
+  const d = selectable ? given : { ...given, scenarios: [...structuredClone(BUILTIN_SCENARIOS), ...given.scenarios] };
   const usable = d.scenarios.filter((s) => !(s.kind === 'fairValue' && s.referenceOnly)).map((s) => s.id);
   const pick = (id: string) => (usable.includes(id) ? id : (usable[0] ?? id));
   const fix = <P extends { scenarioTSLA: string; scenarioSPCX: string }>(p: P): P => ({ ...p, scenarioTSLA: pick(p.scenarioTSLA), scenarioSPCX: pick(p.scenarioSPCX) });

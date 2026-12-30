@@ -12,6 +12,10 @@ describe('price validation', () => {
     expect(reject('TSLA', q(150), last, today, q(151))).toBeNull();
     expect(reject('TSLA', q(150), last, today, q(101))).toBeTruthy();
   });
+  it('holds a price that looks like a stock split, unless told to accept it', () => {
+    for (const x of [20, 33.4, 50.5, 300]) expect(reject('TSLA', q(x), last, today, q(x))).toMatch(/split/);
+    expect(reject('TSLA', q(20), last, today, q(20), true)).toBeNull();
+  });
 });
 
 describe('sources', () => {

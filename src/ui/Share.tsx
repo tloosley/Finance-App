@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { gainOf, valueOf } from '../engine/index.ts';
 import { DISCLAIMER, scenarioNames } from './common.tsx';
-import { date, money, short, signedPercent } from './format.ts';
+import { date, money, short, gainPercent } from './format.ts';
 import { useData, useFocusYear, useRun, useToday } from './hooks.ts';
 import { Button, download, Sheet, toast, Toggle } from './kit.tsx';
 
@@ -32,7 +32,7 @@ export function ShareSheet({ onClose }: { onClose: () => void }) {
     c.fillStyle = v('--muted'); font(36); c.fillText(`By the end of ${year}${d.settings.inflation.on ? ", in today's money" : ''}`, 72, 118);
     c.fillStyle = v('--ink'); font(120, 700);
     // Without amounts, show growth against what was paid in, which gives away no balance.
-    c.fillText(amounts ? money(valueOf(row, view)) : signedPercent(gainOf(row, view) / row.paidInGbp, 0), 66, 240);
+    c.fillText(amounts ? money(valueOf(row, view)) : gainPercent(gainOf(row, view), row.paidInGbp), 66, 240);
     c.fillStyle = v('--muted'); font(36);
     c.fillText(amounts ? `${money(row.paidInGbp)} paid in` : 'against what was paid in', 72, 300);
     const [x0, x1, y0, y1] = [72, W - 72, 820, 380];

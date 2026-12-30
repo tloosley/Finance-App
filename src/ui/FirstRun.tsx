@@ -85,14 +85,14 @@ function Manual() {
   return (
     <>
       <h1 className="mb-6 text-3xl font-bold tracking-tight">Enter your holdings</h1>
-      <div className="grid grid-cols-1 gap-5">
+      <form className="grid grid-cols-1 gap-5" onSubmit={(e) => { e.preventDefault(); start(); }}>
         <NumberField label="TSLA shares you own" value={tsla} onChange={setTsla} />
         <NumberField label="SPCX shares you own" value={spcx} onChange={setSpcx} />
         <NumberField label="Amount you invest each month" prefix="£" max={1e6} value={monthlyGbp} onChange={setMonthly} />
         <SliderField label="Split to SpaceX" suffix="%" scale={100} min={0} max={1} step={0.05} digits={2} value={splitSpacex} onChange={setSplit} ends={['All Tesla', 'All SpaceX']} />
         <Note>You can put shares into an ISA or Invest account later.</Note>
-        <Button kind="main" onClick={start}>See my projection</Button>
-      </div>
+        <Button kind="main" type="submit">See my projection</Button>
+      </form>
     </>
   );
 }
