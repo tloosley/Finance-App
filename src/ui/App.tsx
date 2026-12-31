@@ -172,7 +172,12 @@ function UpdateBar() {
   return (
     <div role="alert" className="fixed inset-x-0 top-[env(safe-area-inset-top)] z-40 mx-auto flex max-w-md items-center gap-2 bg-ink p-2 pl-4 text-bg sm:top-3 sm:rounded-lg">
       <p className="flex-1">Update available. Your data is kept.</p>
-      <Button className="border-0" onClick={() => { flush(); void updateServiceWorker(true); }}>Update</Button>
+      <Button className="border-0" onClick={() => {
+        flush();
+        // Reload once the new version takes over. The library only does this for updates it noticed itself.
+        navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
+        void updateServiceWorker(true);
+      }}>Update</Button>
       <button type="button" className="min-h-11 px-2 underline" onClick={() => setReady(false)}>Later</button>
     </div>
   );
