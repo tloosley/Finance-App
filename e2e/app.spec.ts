@@ -272,3 +272,23 @@ test('works offline, and an update keeps data', async ({ browser }) => {
   await context.close();
   server.close();
 });
+
+test('a chart with one line still shows its value', async ({ page }) => {
+  await startDemo(page);
+  await open(page, 'compare');
+  const figures = page.locator('figure li');
+  await expect(figures).toHaveCount(3);
+  const chosen = page.getByRole('group', { name: /^Scenarios/ }).getByRole('button', { pressed: true });
+  await chosen.last().click();
+  await chosen.last().click();
+  await expect(figures).toHaveCount(1);
+  await expect(figures).toContainText(/£[\d,]+/);
+  await expect(page.locator('figure').getByText(/^End of 20\d\d$/)).toBeVisible();
+  // The same on Saved plans with only the current plan ticked.
+  await open(page, 'compare/plans');
+  await page.getByRole('button', { name: 'Save current plan' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save plan' }).click();
+  await page.getByRole('checkbox', { checked: true }).last().uncheck();
+  await expect(figures).toHaveCount(1);
+  await expect(figures).toContainText(/£[\d,]+/);
+});
