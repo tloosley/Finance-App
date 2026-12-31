@@ -12,7 +12,7 @@ export function isNewer(here, there) {
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  git('fetch', '--quiet', '--depth=1', 'origin', 'main');
+  git('fetch', '--quiet', 'origin', 'main');
   // Price updates land on main by themselves and are not a change to the app.
   const changed = git('diff', '--name-only', 'FETCH_HEAD', '--', '.', ':!public/prices.json').trim();
   const here = JSON.parse(readFileSync('package.json', 'utf8')).version;
