@@ -238,7 +238,15 @@ test('works offline, and an update keeps data', async ({ browser }) => {
   await expect(again.getByLabel('No account set').first()).toHaveValue('77');
   expect(await again.evaluate(() => document.fonts.check("16px 'Hanken Grotesk'"))).toBe(true);
   expect(errors).toEqual([]);
+  const check = again.getByRole('button', { name: 'Check for updates' });
+  const answer = again.getByRole('main').getByRole('status');
+  await open(again, 'more');
+  await expect(again.getByText(/^Version v\.\d+\.\d+$/)).toBeVisible();
+  await check.click();
+  await expect(answer).toContainText('offline');
   await context.setOffline(false);
+  await check.click();
+  await expect(answer).toHaveText('You have the latest version.');
   await page.close();
 
   // Publish a new version and take the update straight after an edit that is not yet saved.
@@ -248,8 +256,15 @@ test('works offline, and an update keeps data', async ({ browser }) => {
   const next = sw.replace(/(url:"index\.html",revision:")[^"]+/, '$1new').replace(/(revision:")[^"]+(",url:"index\.html")/, '$1new$2');
   expect(next).not.toBe(sw);
   writeFileSync(join(dir, 'sw.js'), next);
-  await again.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())!.update(); });
+  await check.click();
   await expect(again.getByText('Update available')).toBeVisible();
+  await expect(answer).toContainText('A new version is ready');
+  // After "Later", checking again brings the offer back.
+  await again.getByRole('button', { name: 'Later' }).click();
+  await expect(again.getByText('Update available')).toHaveCount(0);
+  await check.click();
+  await expect(again.getByText('Update available')).toBeVisible();
+  await open(again, 'more/holdings');
   await again.getByLabel('No account set').first().fill('78');
   await again.getByRole('button', { name: 'Update', exact: true }).click();
   await expect(again).toHaveTitle('New version');

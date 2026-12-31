@@ -1,21 +1,16 @@
-import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'vitest/config';
 import { VitePWA } from 'vite-plugin-pwa';
 
-const commit = (() => {
-  try {
-    return execSync('git rev-parse --short HEAD').toString().trim();
-  } catch {
-    return 'local';
-  }
-})();
+/** Shown in the app as v.major.minor. Raised in every pull request. */
+const [major, minor] = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version.split('.');
 
 export default defineConfig({
   // Project site: https://<user>.github.io/Finance-App/
   base: process.env.BASE_PATH ?? '/Finance-App/',
-  define: { __BUILD__: JSON.stringify(process.env.BUILD_LABEL ?? commit) },
+  define: { __VERSION__: JSON.stringify(`v.${major}.${minor}`) },
   plugins: [
     react(),
     tailwindcss(),

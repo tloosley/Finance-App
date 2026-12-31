@@ -52,6 +52,10 @@ The engine is in `src/engine/`. It is pure functions with no rounding, React or 
 
 **Spreadsheet mode** repeats the original workbook, fixed to late 2026. **Live mode**, the default, works from today's date. It drops anchors that have passed, keeps company share counts on their original timeline, and moves company value scenarios to their curve by a date you choose. Every other extra is off by default.
 
+## Versions
+
+The app shows `v.major.minor`, taken from `package.json`. Every pull request raises it (`npm version minor --no-git-tag-version`), and CI fails on a branch that changes the app without doing so. **More, Check for updates** looks for a newer version.
+
 ## Prices
 
 `.github/workflows/app.yml` runs at 21:47 UTC on weekdays. It fetches prices with `scripts/fetch-prices.mjs`, commits `public/prices.json`, then builds and deploys. There are no API keys.

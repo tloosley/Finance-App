@@ -14,6 +14,7 @@ import { Backup, Contributions, FEED_URL, Holdings, How, MergerTerms, More, Opti
 import { Projections } from './Projections.tsx';
 import { ScenarioEditor, Scenarios } from './Scenarios.tsx';
 import { Purchases, Snapshots, Tax } from './Tracking.tsx';
+import { SHOW_UPDATE } from './UpdateCheck.tsx';
 
 const TABS: { id: string; label: string; icon: IconName }[] = [
   { id: 'home', label: 'Home', icon: 'home' },
@@ -162,6 +163,11 @@ function UpdateBar() {
       setInterval(check, 3_600_000);
     },
   });
+  useEffect(() => {
+    const show = () => setReady(true);
+    window.addEventListener(SHOW_UPDATE, show);
+    return () => window.removeEventListener(SHOW_UPDATE, show);
+  }, [setReady]);
   if (!ready) return null;
   return (
     <div role="alert" className="fixed inset-x-0 top-[env(safe-area-inset-top)] z-40 mx-auto flex max-w-md items-center gap-2 bg-ink p-2 pl-4 text-bg sm:top-3 sm:rounded-lg">
