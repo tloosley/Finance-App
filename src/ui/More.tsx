@@ -11,9 +11,10 @@ import { date, month, number, percent, price } from './format.ts';
 import { setPlan, setSettings, useData, useMoney, useRun, useToday } from './hooks.ts';
 import { InstallSteps, isInstalled } from './FirstRun.tsx';
 import { ImportBox } from './Import.tsx';
+import { UpdateCheck } from './UpdateCheck.tsx';
 import { Button, Detail, download, LinkRow, NameField, Note, NumberField, Panel, Segmented, SelectField, Sheet, SliderField, TextField, toast, Toggle } from './kit.tsx';
 
-declare const __BUILD__: string;
+declare const __VERSION__: string;
 export const BACK: [string, string] = ['#/more', 'More'];
 export const FEED_URL = `${import.meta.env.BASE_URL}prices.json`;
 export const ACCOUNTS: { value: Account; label: string }[] = [{ value: 'isa', label: 'ISA' }, { value: 'invest', label: 'Invest' }, { value: 'unassigned', label: 'No account set' }];
@@ -46,7 +47,11 @@ export function More() {
           <LinkRow href="#/more/how" title="How this works" />
         </ul>
       </Panel>
-      <p className="px-4 text-sm text-muted sm:px-0">Version {__BUILD__}. {DISCLAIMER}</p>
+      <div className="grid gap-2 px-4 sm:px-0">
+        <p className="font-medium">Version {__VERSION__}</p>
+        <UpdateCheck />
+        <p className="text-sm text-muted">{DISCLAIMER}</p>
+      </div>
     </Page>
   );
 }

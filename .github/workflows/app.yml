@@ -57,6 +57,9 @@ jobs:
           ref: ${{ github.ref_name }}
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
+      - name: Version raised
+        if: github.event_name == 'push' && github.ref_name != github.event.repository.default_branch
+        run: node scripts/check-version.mjs
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
