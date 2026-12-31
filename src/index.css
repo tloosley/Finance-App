@@ -57,6 +57,56 @@
   --s0: #8fa39d;
 }
 
+/* Red screen mode. A red colour filter keeps only the red part of each colour, so everything
+   here is a pure grey, which looks the same strength before and after it. Even pure red on black
+   is only 5.25:1, so text stays close to black or white. Kept to 4.5:1 through the filter by e2e/red.spec.ts. */
+:root[data-red] {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --sunken: #f0f0f0;
+  --ink: #000000;
+  --muted: #141414;
+  --line: #888888;
+  --control: #404040;
+  --accent: #000000;
+  --on-accent: #ffffff;
+  --accent-soft: #f0f0f0;
+  --bad: #000000;
+  --good: #000000;
+  --warn-bg: #f0f0f0;
+  --warn-ink: #000000;
+  --s1: #000000;
+  --s2: #000000;
+  --s3: #000000;
+  --s4: #000000;
+  --s5: #000000;
+  --s6: #000000;
+  --s0: #505050;
+}
+:root[data-red][data-theme='dark'] {
+  --bg: #000000;
+  --surface: #000000;
+  --sunken: #1c1c1c;
+  --ink: #ffffff;
+  --muted: #f2f2f2;
+  --line: #808080;
+  --control: #d0d0d0;
+  --accent: #ffffff;
+  --on-accent: #000000;
+  --accent-soft: #1c1c1c;
+  --bad: #ffffff;
+  --good: #ffffff;
+  --warn-bg: #1c1c1c;
+  --warn-ink: #ffffff;
+  --s1: #ffffff;
+  --s2: #ffffff;
+  --s3: #ffffff;
+  --s4: #ffffff;
+  --s5: #ffffff;
+  --s6: #ffffff;
+  --s0: #c0c0c0;
+}
+
 @theme inline {
   --font-sans: 'Hanken Grotesk', system-ui, sans-serif;
   --color-bg: var(--bg);
@@ -149,3 +199,15 @@ dialog::backdrop { background: rgb(8 18 17 / 0.55); }
 @media (forced-colors: active) {
   .range::-webkit-slider-runnable-track { background: CanvasText; }
 }
+
+/* Red screen mode: outlines, underlines and patterns in place of colour. */
+:root[data-red] .text-accent:not(nav *) { text-decoration: underline; text-underline-offset: 4px; }
+:root[data-red] nav[aria-label='Main'] a[aria-current='page'],
+:root[data-red] .segment[data-on] { background: var(--ink); color: var(--bg); }
+:root[data-red] .border-control { border-width: 2px; }
+:root[data-red] .bg-warn-bg { outline: 2px solid var(--ink); outline-offset: -2px; }
+:root[data-red] .bg-accent-soft { box-shadow: inset 0 0 0 1px var(--control); }
+:root[data-red] dialog { border: 2px solid var(--ink); }
+:root[data-red] .hatch { background: repeating-linear-gradient(45deg, var(--ink) 0 2px, var(--surface) 2px 6px) !important; box-shadow: inset 0 0 0 1px var(--ink); }
+:root[data-red] .range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; }
+:root[data-red] .range::-webkit-slider-thumb { margin-top: -10px; border-width: 4px; }

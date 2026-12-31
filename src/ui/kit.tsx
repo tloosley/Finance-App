@@ -247,7 +247,7 @@ export function Segmented<T extends string>({ label, value, onChange, options }:
       <legend className="sr-only">{label}</legend>
       <div className="flex flex-wrap rounded-lg bg-sunken p-1">
         {options.map((o) => (
-          <label key={o.value} className={cx('relative flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-md px-2 text-center has-focus-visible:outline-3 has-focus-visible:outline-accent', o.value === value ? 'bg-surface font-semibold shadow-[0_0_0_1px_var(--control)]' : 'text-muted')}>
+          <label key={o.value} data-on={o.value === value || undefined} className={cx('segment relative flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-md px-2 text-center has-focus-visible:outline-3 has-focus-visible:outline-accent', o.value === value ? 'bg-surface font-semibold shadow-[0_0_0_1px_var(--control)]' : 'text-muted')}>
             <input type="radio" name={name} className="absolute inset-0 opacity-0" checked={o.value === value} onChange={() => onChange(o.value)} />
             {o.label}
           </label>

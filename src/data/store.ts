@@ -121,8 +121,8 @@ function keepCurrent(old: AppData, now: AppData): AppData {
     const p = now.prices[key];
     if (p.source === 'feed' && p.date >= old.prices[key].date) prices[key] = { ...p, manual: old.prices[key].manual };
   }
-  const { hideBalances, theme, focusYear } = now.settings;
-  return { ...old, prices, settings: { ...old.settings, hideBalances, theme, focusYear } };
+  const { hideBalances, theme, redScreen, focusYear } = now.settings;
+  return { ...old, prices, settings: { ...old.settings, hideBalances, theme, redScreen, focusYear } };
 }
 
 /** Call when a number box gains or loses focus. */

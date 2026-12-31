@@ -113,6 +113,8 @@ const SettingsSchema = v.object({
   focusYear: year,
   theme: v.picklist(['system', 'light', 'dark']),
   hideBalances: v.boolean(),
+  /** Black, white and grey only. Optional, so data saved before it existed still loads. */
+  redScreen: v.optional(v.boolean(), false),
   futureFx: v.object({ on: v.boolean(), rate: above0(100), byYear: year }),
   inflation: v.object({ on: v.boolean(), rate: num(-0.2, 1) }),
   diversified: v.object({ on: v.boolean(), rate: num(-0.5, 1) }),

@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { rowForYear, valueOf, type View } from '../engine/index.ts';
-import type { Plan } from '../data/schema.ts';
+import { LIMITS, type Plan } from '../data/schema.ts';
 import { findScenario, isSelectable } from '../data/select.ts';
 import { update } from '../data/store.ts';
 import { activeExtras, Basis, Page, termsName } from './common.tsx';
-import { DataTable, LineChart, type Series } from './Chart.tsx';
+import { DataTable, LineChart, pattern, Swatch, type Series } from './Chart.tsx';
 import { gainPercent, percent } from './format.ts';
 import { newId, runPlan, setFocusYear, uniqueName, useData, useFocusYear, useMoney, useToday } from './hooks.ts';
 import { Button, cx, LinkRow, Note, Panel, Segmented, Sheet, TextField, toast } from './kit.tsx';
@@ -13,6 +13,7 @@ const COLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)',
 
 export function Compare() {
   const d = useData();
+  const red = d.settings.redScreen;
   const today = useToday();
   const m = useMoney();
   const [year] = useFocusYear();
@@ -39,7 +40,9 @@ export function Compare() {
       id: `${id}-${view}`,
       name: findScenario(d, id).name + (views === 'both' ? (view === 'merged' ? ', merged' : ', two stocks') : ''),
       color: COLORS[slot]!,
-      dash: views === 'both' && view === 'merged' ? '6 4' : undefined,
+      // Without colour, the pattern names the scenario and thickness marks the merged one.
+      dash: red ? pattern(slot) : views === 'both' && view === 'merged' ? '6 4' : undefined,
+      weight: red && views === 'both' ? (view === 'merged' ? 5 : 2) : undefined,
       values: run.rows.map((r) => valueOf(r, view)),
     }));
   });
@@ -74,7 +77,7 @@ export function Compare() {
                 return (
                   <button key={s.id} type="button" aria-pressed={on} disabled={!on && chosen.length >= limit} onClick={() => flip(s.id)}
                     className={cx('inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-left disabled:opacity-50', on ? 'border-ink bg-surface font-medium' : 'border-control bg-surface text-muted')}>
-                    <span aria-hidden="true" className="size-3 rounded-full border-2" style={{ borderColor: on ? COLORS[slot] : 'var(--control)', background: on ? COLORS[slot] : 'transparent' }} />
+                    {on && red ? <Swatch color={COLORS[slot]!} dash={pattern(slot)} wide /> : <span aria-hidden="true" className="size-3 rounded-full border-2" style={{ borderColor: on ? COLORS[slot] : 'var(--control)', background: on ? COLORS[slot] : 'transparent' }} />}
                     {s.name}
                   </button>
                 );
@@ -113,7 +116,10 @@ export function Plans() {
   const today = useToday();
   const m = useMoney();
   const [year] = useFocusYear();
-  const [naming, setNaming] = useState<string | null>(null);
+  const red = d.settings.redScreen;
+  const full = d.savedPlans.length >= LIMITS.plans;
+  // The plan being copied under a new name; `after` is the saved plan it came from.
+  const [naming, setNaming] = useState<{ name: string; plan: Plan; after?: string; copy?: boolean } | null>(null);
   const list = [{ id: 'current', name: 'Current plan', plan: d.plan }, ...d.savedPlans];
   // Each slot is a colour, as on Compare. Six lines at most.
   const [slots, setSlots] = useState<(string | null)[]>(() => COLORS.map((_, i) => list[i]?.id ?? null));
@@ -127,24 +133,30 @@ export function Plans() {
   const first = runs[0];
   const describe = (p: Plan) => `${findScenario(d, p.scenarioTSLA).name} for TSLA, ${findScenario(d, p.scenarioSPCX).name} for SPCX`;
   const save = () => {
-    const name = naming?.trim();
-    if (!name) return;
+    const typed = naming?.name.trim();
+    if (!naming || !typed) return;
     const id = newId();
-    update((x) => ({ ...x, savedPlans: [...x.savedPlans, { id, name: uniqueName(name, x.savedPlans.map((p) => p.name)), plan: structuredClone(x.plan) }] }), 'Save plan');
+    const name = uniqueName(typed, list.map((p) => p.name));
+    update((x) => {
+      // A copy goes straight below the plan it came from.
+      const at = x.savedPlans.findIndex((p) => p.id === naming.after);
+      const cut = at < 0 ? x.savedPlans.length : at + 1;
+      return { ...x, savedPlans: [...x.savedPlans.slice(0, cut), { id, name, plan: structuredClone(naming.plan) }, ...x.savedPlans.slice(cut)] };
+    }, naming.copy ? 'Duplicate plan' : 'Save plan');
     setSlots((now) => place(now, id));
     setNaming(null);
-    toast('Plan saved');
+    toast(naming.copy ? `${name} created` : 'Plan saved', true);
   };
   return (
     <Page title="Saved plans" back={['#/compare', 'Compare']}>
       <Panel>
         <p className="mb-3">A plan keeps your monthly amount, split, scenarios, merger terms and contribution changes. Holdings and prices are shared by every plan.</p>
-        <Button kind="main" disabled={d.savedPlans.length >= 50} onClick={() => setNaming(m.hidden ? 'My plan' : `£${d.plan.monthlyGbp} a month`)}>Save current plan</Button>
+        <Button kind="main" disabled={full} onClick={() => setNaming({ name: m.hidden ? 'My plan' : `£${d.plan.monthlyGbp} a month`, plan: d.plan })}>Save current plan</Button>
       </Panel>
       {first && list.length > 1 && (
         <Panel title="Side by side">
           <LineChart months={first.rows.map((r) => r.column.months)} years={first.rows.map((r) => r.column.year)} focus={year} onFocus={setFocusYear} full={m.full} hidden={m.hidden}
-            series={picked.map((p, i) => ({ id: p.id, name: p.name, color: color(p.id), dash: p.id === 'current' ? '6 4' : undefined, values: runs[i]!.rows.map((r) => valueOf(r, p.plan.view)) }))}
+            series={picked.map((p, i) => ({ id: p.id, name: p.name, color: color(p.id), dash: red ? pattern(slots.indexOf(p.id)) : p.id === 'current' ? '6 4' : undefined, values: runs[i]!.rows.map((r) => valueOf(r, p.plan.view)) }))}
             summary={`Value at the end of ${year} for ${picked.map((p) => p.name).join(', ')}.`} />
           <DataTable caption={`Plans at the end of ${year}`} head={['At ' + year, ...picked.map((p) => p.name)]}
             rows={[
@@ -167,23 +179,24 @@ export function Plans() {
                 <label htmlFor={`plan-${p.id}`} className="flex min-h-11 min-w-0 flex-1 items-center font-medium wrap-anywhere">{p.name}</label>
               </div>
               <p className="pl-9 text-sm text-muted">{m.full(p.plan.monthlyGbp)} a month, {percent(p.plan.splitSpacex, 0)} to SpaceX. {describe(p.plan)}.{p.plan.view === 'merged' ? ` Merged, using ${termsName(d, p.plan)}.` : ''}{activeExtras({ ...d, settings: { ...d.settings, inflation: { ...d.settings.inflation, on: false }, futureFx: { ...d.settings.futureFx, on: false } } }, today, p.plan).map((x) => ` With ${x}.`)}</p>
-              {p.id !== 'current' && (
-                <div className="flex flex-wrap gap-x-2 pl-6">
-                  <Button kind="quiet" onClick={() => { update((x) => ({ ...x, plan: structuredClone(p.plan) }), 'Use plan'); toast(`Now using ${p.name}`, true); }}>Use</Button>
-                  <Button kind="quiet" onClick={() => { update((x) => ({ ...x, savedPlans: x.savedPlans.map((s) => (s.id === p.id ? { ...s, plan: structuredClone(x.plan) } : s)) }), 'Update plan'); toast(`${p.name} now matches your current plan`, true); }}>Update</Button>
-                  <Button kind="quiet" onClick={() => { update((x) => ({ ...x, savedPlans: x.savedPlans.filter((s) => s.id !== p.id) }), 'Delete plan'); toast(`${p.name} deleted`, true); }}>Delete</Button>
-                </div>
-              )}
+              <div className="flex flex-wrap gap-x-1 pl-7">
+                {p.id !== 'current' && <>
+                  <Button kind="quiet" className="px-2!" onClick={() => { update((x) => ({ ...x, plan: structuredClone(p.plan) }), 'Use plan'); toast(`Now using ${p.name}`, true); }}>Use</Button>
+                  <Button kind="quiet" className="px-2!" onClick={() => { update((x) => ({ ...x, savedPlans: x.savedPlans.map((s) => (s.id === p.id ? { ...s, plan: structuredClone(x.plan) } : s)) }), 'Update plan'); toast(`${p.name} now matches your current plan`, true); }}>Update</Button>
+                  <Button kind="quiet" className="px-2!" onClick={() => { update((x) => ({ ...x, savedPlans: x.savedPlans.filter((s) => s.id !== p.id) }), 'Delete plan'); toast(`${p.name} deleted`, true); }}>Delete</Button>
+                </>}
+                <Button kind="quiet" className="px-2!" disabled={full} aria-label={`Duplicate ${p.name}`} onClick={() => setNaming({ name: uniqueName(`${p.name.slice(0, 50)} copy`, list.map((x) => x.name)), plan: p.plan, after: p.id, copy: true })}>Duplicate</Button>
+              </div>
             </li>
           ))}
         </ul>
       </Panel>
       <Basis scenarios="Each plan's own scenarios" view="separate" />
       {naming !== null && (
-        <Sheet title="Save plan" onClose={() => setNaming(null)}>
+        <Sheet title={naming.copy ? 'Duplicate plan' : 'Save plan'} onClose={() => setNaming(null)}>
           <form onSubmit={(e) => { e.preventDefault(); save(); }} className="grid grid-cols-1 gap-4">
-            <TextField label="Name" value={naming} onChange={setNaming} />
-            <Button kind="main" type="submit" disabled={!naming.trim()}>Save plan</Button>
+            <TextField label="Name" value={naming.name} onChange={(name) => setNaming({ ...naming, name })} hint={naming.copy ? 'To change the copy, tap Use, change your plan, then come back and tap Update.' : undefined} />
+            <Button kind="main" type="submit" disabled={!naming.name.trim()}>{naming.copy ? 'Create copy' : 'Save plan'}</Button>
           </form>
         </Sheet>
       )}

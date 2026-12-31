@@ -6,7 +6,7 @@ import { Basis, mergerTiming, Page, ViewSwitch } from './common.tsx';
 import { LineChart } from './Chart.tsx';
 import { number, percent, price, signedPercent } from './format.ts';
 import { setFocusYear, setPlan, setSettings, useData, useFocusYear, useMoney, useRun, useToday } from './hooks.ts';
-import { Detail, Note, NumberField, Panel, Segmented, SelectField, SliderField, Toggle } from './kit.tsx';
+import { cx, Detail, Note, NumberField, Panel, Segmented, SelectField, SliderField, Toggle } from './kit.tsx';
 
 const BACK: [string, string] = ['#/compare', 'Compare'];
 const deflator = (d: AppData, r: Row) => (d.settings.inflation.on ? (1 + d.settings.inflation.rate) ** (-r.column.months / 12) : 1);
@@ -115,7 +115,7 @@ export function Sensitivity() {
       </Panel>
       <Panel title={`Effect on ${m.full(base * f)}`}>
         <p className="mb-2 text-sm text-muted">One input changes at a time. Biggest effect first.</p>
-        <p className="mb-4 flex gap-5 text-sm text-muted"><Key color="var(--s2)" text="Input lower" /><Key color="var(--s1)" text="Input higher" /></p>
+        <p className="mb-4 flex gap-5 text-sm text-muted"><Key color="var(--s2)" text="Input lower" hatch /><Key color="var(--s1)" text="Input higher" /></p>
         <ol className="grid grid-cols-1 gap-4">
           {bars.map((b) => (
             <li key={b.id}>
@@ -127,7 +127,7 @@ export function Sensitivity() {
                   const right = v >= base;
                   // When both ends fall on the same side, stack them so neither hides the other.
                   const same = (b.low >= base) === (b.high >= base);
-                  return <span key={i} className={right ? 'absolute rounded-r-[4px]' : 'absolute rounded-l-[4px]'} style={{ background: color, width: `${w}%`, ...(right ? { left: 'calc(50% + 1px)' } : { right: 'calc(50% + 1px)' }), height: same ? 7 : 16, top: same ? i * 9 : 0 }} />;
+                  return <span key={i} className={cx('absolute', right ? 'rounded-r-[4px]' : 'rounded-l-[4px]', i === 0 && 'hatch')} style={{ background: color, width: `${w}%`, ...(right ? { left: 'calc(50% + 1px)' } : { right: 'calc(50% + 1px)' }), height: same ? 7 : 16, top: same ? i * 9 : 0 }} />;
                 })}
               </div>
               <div className="flex justify-between text-sm"><span><span className="text-muted">Lower </span>{m.gain((b.low - base) * f)}</span><span><span className="text-muted">Higher </span>{m.gain((b.high - base) * f)}</span></div>
@@ -140,7 +140,7 @@ export function Sensitivity() {
     </Page>
   );
 }
-const Key = ({ color, text }: { color: string; text: string }) => <span className="flex items-center gap-2"><span aria-hidden="true" className="size-3 rounded-sm" style={{ background: color }} />{text}</span>;
+const Key = ({ color, text, hatch }: { color: string; text: string; hatch?: boolean }) => <span className="flex items-center gap-2"><span aria-hidden="true" className={cx('size-3 rounded-sm', hatch && 'hatch')} style={{ background: color }} />{text}</span>;
 
 export function BreakEvenPage() {
   const { nominal, input } = useRun();

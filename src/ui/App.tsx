@@ -35,14 +35,16 @@ export function App() {
   const data = useData();
   const route = useRoute();
   const dark = useDark();
+  const red = data.settings.redScreen;
   const path = route.join('/') || 'home';
   const main = useRef<HTMLElement>(null);
   const seen = useRef(path);
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0f1716' : '#eef2f1');
-  }, [dark]);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', red ? (dark ? '#000000' : '#ffffff') : dark ? '#0f1716' : '#eef2f1');
+    document.documentElement.toggleAttribute('data-red', red);
+  }, [dark, red]);
 
   useEffect(() => {
     if (seen.current === path) return;
